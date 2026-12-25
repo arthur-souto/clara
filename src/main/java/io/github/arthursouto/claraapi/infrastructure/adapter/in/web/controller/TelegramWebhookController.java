@@ -1,0 +1,58 @@
+package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
+
+import io.github.arthursouto.claraapi.application.port.in.ReplyToMessageUseCase;
+import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.exceptions.InvalidWebhookSecretException;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.mapper.TelegramUpdateMapper;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.TelegramUpdateRequest;
+import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
+import io.github.arthursouto.claraapi.infrastructure.logging.JsonLog;
+import io.github.arthursouto.claraapi.infrastructure.logging.MessageLog;
+import io.github.arthursouto.claraapi.infrastructure.logging.UpdateLog;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+
+@RestController
+public class TelegramWebhookController {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(TelegramWebhookController.class);
+    private static final String SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
+
+    private final ReplyToMessageUseCase replyToMessage;
+    private final byte[] webhookSecret;
+
+    public TelegramWebhookController(ReplyToMessageUseCase replyToMessage, TelegramProperties properties) {
+        this.replyToMessage = replyToMessage;
+        this.webhookSecret = properties.webhookSecret().getBytes(StandardCharsets.UTF_8);
+    }
+
+    @PostMapping("/telegram/webhook")
+    public void receive(
+            @RequestHeader(name = SECRET_HEADER, required = false) String secret,
+            @RequestBody TelegramUpdateRequest update) {
+        verify(secret);
+        JsonLog.info(LOGGER, "Update received", "update", new UpdateLog(update.updateId()));
+        TelegramUpdateMapper.toIncomingMessage(update).ifPresentOrElse(
+                this::reply,
+                () -> JsonLog.info(LOGGER, "Update ignored", "update", new UpdateLog(update.updateId())));
+    }
+
+    private void reply(IncomingMessage message) {
+        MessageLog log = new MessageLog(message.chatId().value(), message.text().value().length());
+        JsonLog.info(LOGGER, "Replying to message", "message", log);
+        replyToMessage.reply(message);
+    }
+
+    private void verify(String secret) {
+        if (secret == null || !MessageDigest.isEqual(webhookSecret, secret.getBytes(StandardCharsets.UTF_8))) {
+            throw new InvalidWebhookSecretException();
+        }
+    }
+}
