@@ -36,7 +36,8 @@ public class TelegramWebhookController {
     @PostMapping("/telegram/webhook")
     public void receive(
             @RequestHeader(name = SECRET_HEADER, required = false) String secret,
-            @RequestBody TelegramUpdateRequest update) {
+            @RequestBody TelegramUpdateRequest update
+    ) {
         verify(secret);
         JsonLog.info(LOGGER, "Update received", "update", new UpdateLog(update.updateId()));
         TelegramUpdateMapper.toIncomingMessage(update).ifPresentOrElse(
