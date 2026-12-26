@@ -9,6 +9,7 @@ import java.time.Duration;
 public record TelegramProperties(
         String botToken,
         String webhookSecret,
+        String botUsername,
         @DefaultValue("https://api.telegram.org") String apiUrl,
         @DefaultValue("3s") Duration connectTimeout,
         @DefaultValue("10s") Duration readTimeout) {

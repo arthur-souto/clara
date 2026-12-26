@@ -1,0 +1,34 @@
+package io.github.arthursouto.claraapi.infrastructure.config;
+
+import io.github.arthursouto.claraapi.application.port.out.InstallationRegistry;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JpaInstallationRegistry;
+import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JpaInstallationRepository;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.SpringTransactionRunner;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.repository.CustomerJpaRepository;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.repository.InstallationJpaRepository;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Configuration
+public class PersistenceConfig {
+
+    @Bean
+    InstallationRepository installationRepository(
+            InstallationJpaRepository installations, CustomerJpaRepository customers) {
+        return new JpaInstallationRepository(installations, customers);
+    }
+
+    @Bean
+    TransactionRunner transactionRunner(TransactionTemplate transactionTemplate) {
+        return new SpringTransactionRunner(transactionTemplate);
+    }
+
+    @Bean
+    InstallationRegistry installationRegistry(
+            InstallationJpaRepository installations, CustomerJpaRepository customers) {
+        return new JpaInstallationRegistry(installations, customers);
+    }
+}

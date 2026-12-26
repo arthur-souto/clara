@@ -3,9 +3,11 @@ package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
 import io.github.arthursouto.claraapi.application.exceptions.MessageRejectedException;
 import io.github.arthursouto.claraapi.application.port.in.ReplyToMessageUseCase;
+import io.github.arthursouto.claraapi.application.port.in.StartConversationUseCase;
 import io.github.arthursouto.claraapi.domain.exceptions.InvalidMessageTextException;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.MessageText;
 import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,9 @@ class TelegramWebhookControllerTest {
     @MockitoBean
     private ReplyToMessageUseCase replyToMessage;
 
+    @MockitoBean
+    private StartConversationUseCase startConversation;
+
     @Test
     void repliesToTextMessage() throws Exception {
         mockMvc.perform(update(TEXT_UPDATE).header(SECRET_HEADER, "test-secret"))
@@ -62,6 +67,33 @@ class TelegramWebhookControllerTest {
                 .andExpect(status().isOk());
 
         verifyNoInteractions(replyToMessage);
+    }
+
+    @Test
+    void startsConversationFromInvitationLink() throws Exception {
+        String body = """
+                {"update_id": 1, "message": {"chat": {"id": 5}, "text": "/start abc"}}
+                """;
+
+        mockMvc.perform(update(body).header(SECRET_HEADER, "test-secret"))
+                .andExpect(status().isOk());
+
+        verify(startConversation).start(new InvitationCode("abc"), new ChatId(5));
+        verifyNoInteractions(replyToMessage);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/start", "/start a b", "/startabc", "oi /start abc"})
+    void repliesWhenTextIsNotAnInvitation(String text) throws Exception {
+        String body = """
+                {"update_id": 1, "message": {"chat": {"id": 5}, "text": "%s"}}
+                """.formatted(text);
+
+        mockMvc.perform(update(body).header(SECRET_HEADER, "test-secret"))
+                .andExpect(status().isOk());
+
+        verify(replyToMessage).reply(new IncomingMessage(new ChatId(5), new MessageText(text)));
+        verifyNoInteractions(startConversation);
     }
 
     @Test

@@ -1,0 +1,47 @@
+package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "instalacao")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class InstallationEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "cliente_id", nullable = false)
+    private CustomerEntity customer;
+
+    @Column(name = "codigo_convite", nullable = false)
+    private String inviteCode;
+
+    @Column(name = "data", nullable = false)
+    private LocalDate date;
+
+    @Column(name = "turno", nullable = false)
+    private String shift;
+
+    public InstallationEntity(CustomerEntity customer, String inviteCode, LocalDate date, String shift) {
+        this.customer = customer;
+        this.inviteCode = inviteCode;
+        this.date = date;
+        this.shift = shift;
+    }
+}

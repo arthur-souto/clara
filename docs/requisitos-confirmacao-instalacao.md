@@ -1,0 +1,136 @@
+# Bot de confirmação de instalações
+
+Itens marcados com **(+)** foram acrescentados ao pedido original e precisam de confirmação.
+
+## Objetivo
+
+Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancelamento, e gerar uma base em Excel.
+
+## Situação da implementação
+
+| Requisito | Situação |
+|---|---|
+| RF01: Cadastrar instalações | pendente; há só um [cadastro de teste](../README.md#cadastro-de-teste) no perfil `dev` |
+| RF02: Enviar a confirmação | feito no Telegram, quando o cliente abre o link de convite |
+| RF03 a RF08 | pendentes |
+
+No RF02, a mensagem usa "Olá" e a data da instalação no lugar de "Bom dia" e "hoje", porque o cliente pode abrir o link em outro momento.
+
+## Requisitos funcionais
+
+### RF01: Cadastrar instalações (+)
+
+O operador importa uma planilha com nome, telefone, endereço, data e turno.
+
+### RF02: Enviar a confirmação
+
+O bot envia ao cliente a mensagem com três opções:
+
+```text
+Bom dia, [nome]! Aqui é da [empresa]. Sua instalação está marcada para
+hoje, no turno da manhã. Você estará em casa para receber o técnico?
+
+1. Sim, estarei em casa
+2. Não estarei, quero reagendar
+3. Não quero mais a instalação
+```
+
+### RF03: Cliente confirma
+
+- O bot responde "Perfeito! Estamos nos deslocando."
+- O status muda para `CONFIRMADA`.
+
+### RF04: Cliente quer reagendar
+
+- O bot pergunta o dia e depois o turno.
+- O bot registra o novo dia e o novo turno.
+- O bot não aceita data passada. (+)
+- O status muda para `REAGENDAMENTO_SOLICITADO`.
+
+### RF05: Cliente desiste
+
+- O bot pergunta o motivo da desistência.
+- O bot registra a resposta.
+- O status muda para `CANCELAMENTO_SOLICITADO`.
+
+### RF06: Resposta não entendida (+)
+
+- O bot repete as opções uma vez.
+- Se continuar sem entender, encaminha a conversa para um atendente.
+
+### RF07: Cliente não responde (+)
+
+- Após 30 minutos, o bot envia um lembrete.
+- Sem resposta, o status muda para `SEM_RESPOSTA` e o operador é avisado.
+
+### RF08: Exportar para Excel
+
+O operador baixa um arquivo `.xlsx`, com filtro por data e status, e estas colunas:
+
+- Nome
+- Telefone
+- Endereço
+- Data e turno originais
+- Status
+- Novo dia
+- Novo turno
+- Motivo do cancelamento
+- Horário da resposta
+
+## Casos de conversa
+
+Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos.
+
+### Caso A: cliente estará em casa
+
+```text
+Bot:     Bom dia, Ana! Aqui é da [empresa]. Sua instalação está marcada
+         para hoje, no turno da manhã. Você estará em casa para receber
+         o técnico?
+         1. Sim, estarei em casa
+         2. Não estarei, quero reagendar
+         3. Não quero mais a instalação
+Cliente: Sim, estou em casa
+Bot:     Perfeito! Estamos nos deslocando.
+```
+
+- **Status final:** `CONFIRMADA`
+- **Dados registrados:** horário da resposta
+- **Requisitos:** RF02 e RF03
+
+### Caso B: cliente não estará em casa
+
+```text
+Bot:     [mensagem do RF02]
+Cliente: Não estou em casa
+Bot:     Sem problema! Em qual dia você estará em casa?
+Cliente: 29/12
+Bot:     E qual turno prefere: manhã ou tarde?
+Cliente: Tarde
+Bot:     Anotado: 29/12, à tarde. Vamos confirmar o novo horário com você.
+```
+
+- **Status final:** `REAGENDAMENTO_SOLICITADO`
+- **Dados registrados:** novo dia, novo turno e horário da resposta
+- **Requisitos:** RF02 e RF04
+
+### Caso C: cliente não quer mais a instalação
+
+```text
+Bot:     [mensagem do RF02]
+Cliente: Não quero mais
+Bot:     Entendi. Pode me contar o motivo de não querer mais a instalação?
+Cliente: Contratei outra empresa
+Bot:     Obrigado por avisar. Registramos o seu pedido de cancelamento.
+```
+
+- **Status final:** `CANCELAMENTO_SOLICITADO`
+- **Dados registrados:** motivo e horário da resposta
+- **Requisitos:** RF02 e RF05
+
+## Decisões pendentes
+
+1. **Canal:** no Telegram, o bot não pode iniciar conversa com quem nunca falou com ele, então o RF02 não funciona só com o telefone do cliente. O canal indicado é o WhatsApp, pela API oficial, que pode ter custo por mensagem. O Telegram serve para demonstrar o fluxo.
+2. **Mensagem do RF03:** se o técnico não sai na hora, usar "Perfeito, instalação confirmada para hoje de manhã".
+3. **Reagendamento:** definir se o bot só anota a preferência ou consulta a agenda dos técnicos. Sugestão para a primeira versão: só anotar.
+4. **Dados pessoais:** definir quem acessa nome, telefone e endereço, e o prazo para apagar esses dados, conforme a LGPD.

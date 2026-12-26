@@ -3,6 +3,14 @@ spring:
     name: clara-api
   config:
     import: optional:file:.env[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:${DB_PORT:5432}/clara}
+    username: ${DB_USERNAME:clara}
+    password: ${DB_PASSWORD:clara}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
   main:
     banner-mode: "console"
 
@@ -19,6 +27,10 @@ management:
       export:
         enabled: false
 
+clara:
+  company-name: ${CLARA_COMPANY_NAME:Clara}
+
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN:}
   webhook-secret: ${TELEGRAM_WEBHOOK_SECRET:}
+  bot-username: ${TELEGRAM_BOT_USERNAME:}

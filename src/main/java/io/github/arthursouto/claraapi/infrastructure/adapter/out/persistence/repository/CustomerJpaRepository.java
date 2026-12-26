@@ -1,0 +1,24 @@
+package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.repository;
+
+import java.util.Optional;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.entity.CustomerEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
+
+public interface CustomerJpaRepository extends JpaRepository<CustomerEntity, Long> {
+
+    @Transactional
+    @Modifying
+    @Query("""
+            update CustomerEntity c
+               set c.chatId = :chatId
+             where c.id = (select i.customer.id from InstallationEntity i where i.inviteCode = :code)
+               and (c.chatId is null or c.chatId = :chatId)""")
+    int linkChat(@Param("code") String code, @Param("chatId") long chatId);
+
+    @Query("select c from CustomerEntity c where c.phone = :phone")
+    Optional<CustomerEntity> findByPhone(@Param("phone") String phone);
+}

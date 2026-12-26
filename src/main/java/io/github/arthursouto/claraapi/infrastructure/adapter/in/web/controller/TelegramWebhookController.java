@@ -1,11 +1,15 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.claraapi.application.port.in.ReplyToMessageUseCase;
+import io.github.arthursouto.claraapi.application.port.in.StartConversationUseCase;
+import io.github.arthursouto.claraapi.domain.model.ChatId;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.exceptions.InvalidWebhookSecretException;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.mapper.TelegramUpdateMapper;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.TelegramUpdateRequest;
 import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
+import io.github.arthursouto.claraapi.infrastructure.logging.ChatLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.JsonLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.MessageLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.UpdateLog;
@@ -26,10 +30,15 @@ public class TelegramWebhookController {
     private static final String SECRET_HEADER = "X-Telegram-Bot-Api-Secret-Token";
 
     private final ReplyToMessageUseCase replyToMessage;
+    private final StartConversationUseCase startConversation;
     private final byte[] webhookSecret;
 
-    public TelegramWebhookController(ReplyToMessageUseCase replyToMessage, TelegramProperties properties) {
+    public TelegramWebhookController(
+            ReplyToMessageUseCase replyToMessage,
+            StartConversationUseCase startConversation,
+            TelegramProperties properties) {
         this.replyToMessage = replyToMessage;
+        this.startConversation = startConversation;
         this.webhookSecret = properties.webhookSecret().getBytes(StandardCharsets.UTF_8);
     }
 
@@ -41,8 +50,19 @@ public class TelegramWebhookController {
         verify(secret);
         JsonLog.info(LOGGER, "Update received", "update", new UpdateLog(update.updateId()));
         TelegramUpdateMapper.toIncomingMessage(update).ifPresentOrElse(
-                this::reply,
+                this::handle,
                 () -> JsonLog.info(LOGGER, "Update ignored", "update", new UpdateLog(update.updateId())));
+    }
+
+    private void handle(IncomingMessage message) {
+        TelegramUpdateMapper.toInvitationCode(message).ifPresentOrElse(
+                code -> start(code, message.chatId()),
+                () -> reply(message));
+    }
+
+    private void start(InvitationCode code, ChatId chatId) {
+        JsonLog.info(LOGGER, "Starting conversation", "message", new ChatLog(chatId.value()));
+        startConversation.start(code, chatId);
     }
 
     private void reply(IncomingMessage message) {

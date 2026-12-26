@@ -1,5 +1,9 @@
 # clara-api
 
+Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
+
+Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Ele ainda **não trata as respostas**: qualquer outro texto é devolvido como `Você disse: <texto>`.
+
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
 ## Resumo
@@ -14,26 +18,71 @@ Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), co
 
 ## Estrutura de pacotes
 
+```text
+io.github.arthursouto.claraapi
+├── domain            modelo e exceções, sem framework
+├── application
+│   ├── port.in       casos de uso oferecidos
+│   ├── port.out      o que a aplicação precisa de fora
+│   └── usecase       implementação dos casos de uso
+└── infrastructure
+    ├── adapter.in    webhook e endpoint de teste
+    ├── adapter.out   Telegram e PostgreSQL (JPA)
+    ├── config        beans e propriedades
+    └── logging       logs em JSON
+```
 
 Um pacote só existe quando há uma classe real nele.
 
 ## Como rodar
 
-```shell
-./mvnw spring-boot:run
-```
+Você precisa de Java 25, Docker e, para receber mensagens do Telegram, do ngrok.
 
-Para compilar e testar:
+1. Copie o `.env.example` para `.env` e preencha.
+2. Inicie o banco: `docker compose up -d`.
+3. Suba a aplicação: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
+4. [Abra o túnel](#desenvolvimento-com-ngrok) e [registre o webhook](#registrar-o-webhook).
+5. [Cadastre uma instalação de teste](#cadastro-de-teste) e abra o link devolvido.
+
+No IntelliJ, informe `dev` em *Run > Edit Configurations > Active profiles* (ou a variável `SPRING_PROFILES_ACTIVE=dev`) e use a raiz do projeto como *Working directory*, para o `.env` ser lido.
+
+Para compilar e testar, sem precisar do banco:
 
 ```shell
 ./mvnw verify
 ```
 
+Os testes não sobem um PostgreSQL: a persistência (entidades, consultas e migration) não é coberta por eles.
+
+## Configuração
+
+As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem `export`.
+
+| Variável | Obrigatória | Padrão | Uso |
+|---|---|---|---|
+| `TELEGRAM_BOT_TOKEN` | sim | | token do bot |
+| `TELEGRAM_WEBHOOK_SECRET` | sim | | confere se a chamada ao webhook veio do Telegram |
+| `TELEGRAM_BOT_USERNAME` | só com `asUrl=true` | | nome do bot, sem `@`, usado no link de convite |
+| `CLARA_COMPANY_NAME` | não | `Clara` | nome da empresa na mensagem; se definida, não pode ficar vazia |
+| `DB_URL` | não | `jdbc:postgresql://localhost:5432/clara` | endereço do banco |
+| `DB_USERNAME` / `DB_PASSWORD` | não | `clara` / `clara` | acesso ao banco |
+| `DB_PORT` | não | `5432` | porta publicada pelo Docker Compose |
+| `SERVER_PORT` | não | `8080` | porta da aplicação |
+
 ## Bot do Telegram
 
-`POST /telegram/webhook` responde a cada texto recebido com `Você disse: <texto>`.
+O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link de convite `https://t.me/USUARIO_DO_BOT?start=CODIGO` e tocar em **Iniciar**.
 
-Defina `TELEGRAM_BOT_TOKEN` e `TELEGRAM_WEBHOOK_SECRET` no ambiente (ou na configuração de execução do IDE) ou em um arquivo `.env` na raiz, seguindo o `.env.example`, sem aspas e sem `export`. A aplicação não sobe sem as duas.
+| Mensagem recebida em `POST /telegram/webhook` | O que o bot faz |
+|---|---|
+| `/start CODIGO` válido | vincula o chat ao cliente e envia a confirmação |
+| `/start CODIGO` desconhecido | avisa que não encontrou o convite |
+| `/start CODIGO` já usado por outro chat | não responde e registra `Update discarded` |
+| qualquer outro texto | responde `Você disse: <texto>` |
+
+- O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.
+- Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações.
+- O vínculo é gravado em uma transação, e a mensagem só é enviada depois do commit.
 
 ### Desenvolvimento com ngrok
 
@@ -67,18 +116,63 @@ curl "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo"
 
 O registro fica salvo no Telegram. Repita o `setWebhook` só quando a URL mudar (por exemplo, ao reiniciar o ngrok sem domínio fixo) ou o secret mudar.
 
+## Banco de dados
+
+A aplicação usa PostgreSQL, e o Flyway aplica as migrations de `src/main/resources/db/migration` na inicialização. O banco não sobe sozinho: inicie-o antes da aplicação.
+
+```shell
+docker compose up -d      # inicia
+docker compose stop       # para, mantendo os dados
+docker compose down -v    # remove o container e apaga os dados
+```
+
+Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
+
+Uma migration já aplicada não deve ser editada; crie uma nova (`V2__...`).
+
+Para desvincular todos os chats em um banco de testes:
+
+```shell
+docker compose exec -T postgres psql -U clara -d clara -c "UPDATE cliente SET chat_id = NULL;"
+```
+
+## Cadastro de teste
+
+`POST /dev/installations` cadastra um cliente e uma instalação e devolve o convite. Ele não envia mensagem: isso acontece quando o cliente abre o link. O endpoint só existe com o perfil `dev` (`clara.dev-endpoints.enabled`); sem o perfil, responde 404.
+
+```shell
+curl -X POST 'localhost:8080/dev/installations?asUrl=true' -H 'Content-Type: application/json' \
+  -d '{"customerName":"Ana","phone":"+5500000000000","address":"Rua de Teste, 1","date":"2026-12-29","shift":"MORNING"}'
+```
+
+| Chamada | Resposta `201` |
+|---|---|
+| sem `asUrl` | `{"code":"..."}` |
+| com `asUrl=true` | `{"url":"https://t.me/USUARIO_DO_BOT?start=..."}` |
+
+| Campo | Regra |
+|---|---|
+| `customerName` | obrigatório, até 120 caracteres |
+| `phone` | obrigatório, até 20 caracteres |
+| `address` | obrigatório, até 255 caracteres |
+| `date` | obrigatória, no formato `AAAA-MM-DD` |
+| `shift` | `MORNING` ou `AFTERNOON` |
+
+Campos inválidos retornam `400`. `asUrl=true` sem `TELEGRAM_BOT_USERNAME` retorna `422` e não cadastra nada. Se o telefone já existir, o cliente é reaproveitado e o nome e o endereço novos são ignorados.
+
+O endpoint não tem autenticação: com um túnel aberto, quem souber a URL consegue cadastrar. Não use o perfil `dev` em um servidor público.
+
 ## Banner
 
 O banner exibido na inicialização vem de `src/main/resources/banner.txt`: para trocá-lo, basta editar esse arquivo (ou apagá-lo, para voltar ao banner padrão do Spring). `${spring-boot.version}` é trocado pela versão do Spring Boot na hora de exibir.
 
-Com `logs-json` o banner **não aparece** (`spring.main.banner-mode: "off"` no `application.yaml`), para que toda a saída do console seja JSON. Para exibi-lo mesmo assim, troque o valor `"off"` por `console`: o banner passa a sair no console, mas com linhas que **não são JSON** no início do log.
+O banner sai no console (`spring.main.banner-mode: "console"` no `application.yaml`), com linhas que **não são JSON** no início do log. Para que toda a saída seja JSON, troque o valor por `"off"`.
 
 ## Logs JSON e tracing
 
 Os logs saem no console em JSON, um objeto por linha, com `traceId` e `spanId` quando há um span ativo.
 
 - O formato vem do `src/main/resources/logback-spring.xml`, com o `LogstashEncoder` (`logstash-logback-encoder`), em todas as linhas do Spring Boot. Todo log tem o campo `service`, com o valor de `spring.application.name`.
-- O banner do Spring está desligado (`spring.main.banner-mode: "off"`), para toda a saída do console ser JSON.
 - O tracing usa o Micrometer Tracing com a ponte OpenTelemetry.
 - A exportação OTLP de métricas está desligada em `management.otlp.metrics.export.enabled`, para a aplicação não tentar conectar a um collector que não existe. Para enviar métricas, remova essa propriedade e configure o endpoint do collector.
 - Os IDs aparecem nos logs emitidos durante uma requisição HTTP.

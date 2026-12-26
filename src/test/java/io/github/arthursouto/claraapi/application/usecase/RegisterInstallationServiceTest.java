@@ -1,0 +1,38 @@
+package io.github.arthursouto.claraapi.application.usecase;
+
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
+import io.github.arthursouto.claraapi.domain.model.NewInstallation;
+import io.github.arthursouto.claraapi.domain.model.Shift;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class RegisterInstallationServiceTest {
+
+    private final List<InvitationCode> registered = new ArrayList<>();
+    private final TransactionRunner transaction = new TransactionRunner() {
+        @Override
+        public <T> T execute(Supplier<T> work) {
+            return work.get();
+        }
+    };
+    private final RegisterInstallationService service = new RegisterInstallationService(
+            (installation, code) -> registered.add(code), transaction);
+    private final NewInstallation installation = new NewInstallation(
+            "Ana", "+5500000000000", "Rua de Teste, 1", LocalDate.of(2026, 12, 29), Shift.MORNING);
+
+    @Test
+    void registersWithANewCodeEachTime() {
+        InvitationCode first = service.register(installation);
+        InvitationCode second = service.register(installation);
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(registered).containsExactly(first, second);
+    }
+}
