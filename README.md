@@ -45,6 +45,28 @@ ngrok http 8080
 
 Se usar `SERVER_PORT`, troque `8080` pela mesma porta. O webhook deve ser registrado com a URL HTTPS que o ngrok mostrar, seguida de `/telegram/webhook`, e com o mesmo valor de `TELEGRAM_WEBHOOK_SECRET` no parâmetro `secret_token`.
 
+### Registrar o webhook
+
+A aplicação não registra o webhook sozinha: `/telegram/webhook` é um endpoint `POST` comum até essa URL ser informada ao Telegram pelo método `setWebhook`. Com a aplicação e o ngrok rodando, execute na raiz do projeto, trocando a URL pela do ngrok:
+
+```shell
+set -a; source .env; set +a   # carrega o token e o secret do .env
+
+curl "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+  --data-urlencode "url=https://SEU-SUBDOMINIO.ngrok-free.app/telegram/webhook" \
+  --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}"
+```
+
+Se as variáveis já estiverem no ambiente, pule a primeira linha.
+
+Para conferir a URL registrada e o último erro de entrega:
+
+```shell
+curl "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getWebhookInfo"
+```
+
+O registro fica salvo no Telegram. Repita o `setWebhook` só quando a URL mudar (por exemplo, ao reiniciar o ngrok sem domínio fixo) ou o secret mudar.
+
 ## Banner
 
 O banner exibido na inicialização vem de `src/main/resources/banner.txt`: para trocá-lo, basta editar esse arquivo (ou apagá-lo, para voltar ao banner padrão do Spring). `${spring-boot.version}` é trocado pela versão do Spring Boot na hora de exibir.
