@@ -1,5 +1,10 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.out.ReportSource;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcReportSource;
+import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcProcessedMessages;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRegistry;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JpaInstallationRegistry;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
@@ -30,5 +35,15 @@ public class PersistenceConfig {
     InstallationRegistry installationRegistry(
             InstallationJpaRepository installations, CustomerJpaRepository customers) {
         return new JpaInstallationRegistry(installations, customers);
+    }
+
+    @Bean
+    ProcessedMessages processedMessages(JdbcClient jdbc) {
+        return new JdbcProcessedMessages(jdbc);
+    }
+
+    @Bean
+    ReportSource reportSource(JdbcClient jdbc) {
+        return new JdbcReportSource(jdbc);
     }
 }

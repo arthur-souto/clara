@@ -2,6 +2,7 @@ package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.claraapi.application.port.in.ReplyToMessageUseCase;
 import io.github.arthursouto.claraapi.application.port.in.StartConversationUseCase;
+import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -12,6 +13,7 @@ import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
 import io.github.arthursouto.claraapi.infrastructure.logging.ChatLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.JsonLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.MessageLog;
+import io.github.arthursouto.claraapi.infrastructure.logging.RefusalLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.UpdateLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,13 +58,19 @@ public class TelegramWebhookController {
 
     private void handle(IncomingMessage message) {
         TelegramUpdateMapper.toInvitationCode(message).ifPresentOrElse(
-                code -> start(code, message.chatId()),
+                code -> start(message.updateId(), code, message.chatId()),
                 () -> reply(message));
     }
 
-    private void start(InvitationCode code, ChatId chatId) {
+    private void start(long updateId, InvitationCode code, ChatId chatId) {
         JsonLog.info(LOGGER, "Starting conversation", "message", new ChatLog(chatId.value()));
-        startConversation.start(code, chatId);
+        try {
+            startConversation.start(updateId, code, chatId);
+        } catch (ConflictException exception) {
+            JsonLog.warn(LOGGER, "Invitation refused", "failure",
+                    new RefusalLog(chatId.value(), exception.getMessage()));
+            startConversation.refuse(chatId);
+        }
     }
 
     private void reply(IncomingMessage message) {

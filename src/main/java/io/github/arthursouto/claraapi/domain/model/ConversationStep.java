@@ -1,0 +1,14 @@
+package io.github.arthursouto.claraapi.domain.model;
+
+public enum ConversationStep {
+    NOT_STARTED,
+    AWAITING_CONFIRMATION,
+    AWAITING_CONFIRMATION_RETRY,
+    AWAITING_DAY,
+    AWAITING_DAY_RETRY,
+    AWAITING_SHIFT,
+    AWAITING_SHIFT_RETRY,
+    AWAITING_RESCHEDULE_REASON,
+    AWAITING_REASON,
+    FINISHED
+}

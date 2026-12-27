@@ -7,6 +7,8 @@ public record MessageText(String value) {
     public static final int MAX_LENGTH = 4096;
 
     public MessageText {
+        // The database cannot store the NUL character, and Telegram would keep redelivering the update.
+        value = value == null ? null : value.replace("\0", "");
         if (value == null || value.isBlank()) {
             throw new InvalidMessageTextException("Message text must not be empty");
         }

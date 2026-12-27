@@ -29,6 +29,7 @@ management:
 
 clara:
   company-name: ${CLARA_COMPANY_NAME:Clara}
+  time-zone: ${CLARA_TIME_ZONE:America/Sao_Paulo}
 
 telegram:
   bot-token: ${TELEGRAM_BOT_TOKEN:}

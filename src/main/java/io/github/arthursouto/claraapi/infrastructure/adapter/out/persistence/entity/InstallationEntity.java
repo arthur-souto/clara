@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.entity;
 
+import java.time.Instant;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -37,6 +38,21 @@ public class InstallationEntity {
 
     @Column(name = "turno", nullable = false)
     private String shift;
+
+    @Column(name = "status", nullable = false)
+    private String status = "PENDENTE";
+
+    @Column(name = "etapa", nullable = false)
+    private String step = "NAO_INICIADA";
+
+    @Column(name = "novo_dia")
+    private LocalDate newDate;
+
+    @Column(name = "novo_turno")
+    private String newShift;
+
+    @Column(name = "interagida_em")
+    private Instant interactedAt;
 
     public InstallationEntity(CustomerEntity customer, String inviteCode, LocalDate date, String shift) {
         this.customer = customer;

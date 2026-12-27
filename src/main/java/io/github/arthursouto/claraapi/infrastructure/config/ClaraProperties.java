@@ -3,8 +3,12 @@ package io.github.arthursouto.claraapi.infrastructure.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
+import java.time.ZoneId;
+
 @ConfigurationProperties("clara")
-public record ClaraProperties(@DefaultValue("Clara") String companyName) {
+public record ClaraProperties(
+        @DefaultValue("Clara") String companyName,
+        @DefaultValue("America/Sao_Paulo") ZoneId timeZone) {
 
     public ClaraProperties {
         if (companyName.isBlank()) {

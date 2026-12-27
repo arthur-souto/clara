@@ -20,10 +20,11 @@ public final class TelegramUpdateMapper {
 
     public static Optional<IncomingMessage> toIncomingMessage(TelegramUpdateRequest update) {
         TelegramMessageDto message = update.message();
-        if (message == null || message.chat() == null || message.text() == null) {
+        if (update.updateId() == null || message == null || message.chat() == null || message.text() == null) {
             return Optional.empty();
         }
-        return Optional.of(new IncomingMessage(new ChatId(message.chat().id()), new MessageText(message.text())));
+        return Optional.of(new IncomingMessage(
+                update.updateId(), new ChatId(message.chat().id()), new MessageText(message.text())));
     }
 
     public static Optional<InvitationCode> toInvitationCode(IncomingMessage message) {

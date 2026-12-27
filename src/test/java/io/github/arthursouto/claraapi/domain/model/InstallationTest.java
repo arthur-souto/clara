@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.domain.model;
 
+import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.exceptions.InvalidInstallationException;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,8 @@ class InstallationTest {
     private static final InvitationCode CODE = new InvitationCode("abc");
     private static final LocalDate DATE = LocalDate.of(2026, 12, 29);
 
-    private final Installation installation = new Installation(CODE, "Ana", DATE, Shift.MORNING, null);
+    private final Installation installation = new Installation(CODE, "Ana", DATE, Shift.MORNING, null,
+            InstallationStatus.PENDING, ConversationStep.NOT_STARTED);
 
     @Test
     void linksToAChat() {
@@ -42,7 +44,51 @@ class InstallationTest {
     @NullAndEmptySource
     @ValueSource(strings = " ")
     void rejectsEmptyCustomerName(String name) {
-        assertThatThrownBy(() -> new Installation(CODE, name, DATE, Shift.MORNING, null))
+        assertThatThrownBy(() -> new Installation(
+                CODE, name, DATE, Shift.MORNING, null, InstallationStatus.PENDING, ConversationStep.NOT_STARTED))
                 .isInstanceOf(InvalidInstallationException.class);
+    }
+
+    @Test
+    void confirms() {
+        Installation confirmed = installation.askConfirmation().confirm();
+
+        assertState(confirmed, InstallationStatus.CONFIRMED, ConversationStep.FINISHED);
+    }
+
+    @Test
+    void cancelsAfterTheReason() {
+        Installation awaitingReason = installation.askConfirmation().askCancellationReason();
+
+        assertState(awaitingReason, InstallationStatus.PENDING, ConversationStep.AWAITING_REASON);
+        assertState(awaitingReason.cancel(), InstallationStatus.CANCELLATION_REQUESTED, ConversationStep.FINISHED);
+    }
+
+    @Test
+    void repeatsOnceAndThenForwardsToAnAttendant() {
+        Installation retrying = installation.askConfirmation().misunderstood();
+
+        assertState(retrying, InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION_RETRY);
+        assertState(retrying.misunderstood(), InstallationStatus.IN_SERVICE, ConversationStep.FINISHED);
+    }
+
+    @Test
+    void acceptsAnAnswerAfterTheRetry() {
+        Installation retrying = installation.askConfirmation().misunderstood();
+
+        assertState(retrying.confirm(), InstallationStatus.CONFIRMED, ConversationStep.FINISHED);
+    }
+
+    @Test
+    void rejectsAnswersOutOfStep() {
+        assertThatThrownBy(installation::confirm).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(installation::cancel).isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> installation.askConfirmation().confirm().misunderstood())
+                .isInstanceOf(BusinessRuleException.class);
+    }
+
+    private static void assertState(Installation actual, InstallationStatus status, ConversationStep step) {
+        assertThat(actual.status()).isEqualTo(status);
+        assertThat(actual.step()).isEqualTo(step);
     }
 }

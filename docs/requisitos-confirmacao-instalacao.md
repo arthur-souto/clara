@@ -12,7 +12,12 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 |---|---|
 | RF01: Cadastrar instalações | pendente; há só um [cadastro de teste](../README.md#cadastro-de-teste) no perfil `dev` |
 | RF02: Enviar a confirmação | feito no Telegram, quando o cliente abre o link de convite |
-| RF03 a RF08 | pendentes |
+| RF03: Cliente confirma | feito, respondendo com o número `1` |
+| RF04: Cliente quer reagendar | feito; além do dia e do turno, o bot pergunta o motivo. A data deve ser de hoje até 90 dias |
+| RF05: Cliente desiste | feito, respondendo com o número `3` |
+| RF06: Resposta não entendida | feito, sem aviso ao atendente |
+| RF07: Cliente não responde | pendente |
+| RF08: Exportar para Excel | feito |
 
 No RF02, a mensagem usa "Olá" e a data da instalação no lugar de "Bom dia" e "hoje", porque o cliente pode abrir o link em outro momento.
 
@@ -134,3 +139,5 @@ Bot:     Obrigado por avisar. Registramos o seu pedido de cancelamento.
 2. **Mensagem do RF03:** se o técnico não sai na hora, usar "Perfeito, instalação confirmada para hoje de manhã".
 3. **Reagendamento:** definir se o bot só anota a preferência ou consulta a agenda dos técnicos. Sugestão para a primeira versão: só anotar.
 4. **Dados pessoais:** definir quem acessa nome, telefone e endereço, e o prazo para apagar esses dados, conforme a LGPD.
+   - Pendente: adicionar autenticação ao relatório em Excel (`/reports/appointments.xlsx`).
+   - Pendente: a tabela `mensagem_processada` guarda o texto enviado, que pode conter o nome do cliente. Não há limpeza automática, e apagar o cliente não apaga essas linhas.

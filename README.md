@@ -2,7 +2,7 @@
 
 Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
-Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Ele ainda **não trata as respostas**: qualquer outro texto é devolvido como `Você disse: <texto>`.
+Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`).
 
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
@@ -77,11 +77,22 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 |---|---|
 | `/start CODIGO` válido | vincula o chat ao cliente e envia a confirmação |
 | `/start CODIGO` desconhecido | avisa que não encontrou o convite |
-| `/start CODIGO` já usado por outro chat | não responde e registra `Update discarded` |
-| qualquer outro texto | responde `Você disse: <texto>` |
+| `/start CODIGO` já usado por outro chat, ou de outro cliente num chat já vinculado | avisa que o convite não pode ser usado ali e registra `Invitation refused` |
+| `1`, com a confirmação pendente | marca como confirmada |
+| `2`, com a confirmação pendente | pergunta o dia, o turno e o motivo, e registra o pedido de reagendamento |
+| data ou turno não entendido no reagendamento | pergunta de novo uma vez; depois marca como em atendimento |
+| `3`, com a confirmação pendente | pergunta o motivo e, na resposta, registra o pedido de cancelamento |
+| outro texto, com a confirmação pendente | repete as opções uma vez; depois marca como em atendimento |
+| `/agendamentos` (ou `/start`, `menu`) | lista os agendamentos do chat, com o status |
+| `/pendentes` | lista só os que aguardam resposta |
+| `/responder_N` | pergunta sobre o agendamento `N`; o próximo `1`, `2` ou `3` vale para ele |
+| saudação (`oi`, `ois`, `olá`, `bom dia`, `/ajuda`) com a conversa aberta | repete a pergunta e mostra os comandos, sem contar como não entendido |
+| qualquer outro texto sem conversa aberta | mostra os comandos |
 
 - O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.
-- Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações.
+- Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações; a resposta vale só para a última em que houve interação. Depois de respondida, é preciso escolher outra em `/pendentes`.
+- Abrir o link de novo não reabre uma conversa já respondida.
+- "Em atendimento" é só o status no banco: nenhum atendente é avisado.
 - O vínculo é gravado em uma transação, e a mensagem só é enviada depois do commit.
 
 ### Desenvolvimento com ngrok
@@ -135,6 +146,40 @@ Para desvincular todos os chats em um banco de testes:
 ```shell
 docker compose exec -T postgres psql -U clara -d clara -c "UPDATE cliente SET chat_id = NULL;"
 ```
+
+## Histórico e rastreio
+
+Cada movimentação (cadastro, abertura do link e resposta do cliente) é gravada na tabela `movimentacao`, na mesma transação da mudança, com o status e o passo resultantes. O texto digitado pelo cliente não é guardado ali.
+
+```shell
+docker compose exec -T postgres psql -U clara -d clara -c "SELECT * FROM movimentacao ORDER BY id;"
+```
+
+Depois do commit sai o log `Movement saved`, com o `installationId`. Os logs de uma mesma mensagem têm o mesmo `traceId`.
+
+Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada `update_id`: no reenvio o bot manda o mesmo texto, sem mudar o estado. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
+
+## Relatório em Excel
+
+`GET /reports/appointments.xlsx` baixa uma planilha com quatro abas:
+
+- **Resumo:** taxas de resposta e de confirmação e totais por situação, com filtro por turno e período.
+- **Ações pendentes:** quem precisa de contato, por prioridade, com o que fazer.
+- **Agenda:** situação de cada data e turno.
+- **Agendamentos:** todos os registros, filtráveis.
+
+```shell
+curl -fOJ localhost:8080/reports/appointments.xlsx
+```
+
+| Parâmetro opcional | Uso |
+|---|---|
+| `from`, `to` | datas dos agendamentos (`AAAA-MM-DD`), inclusive |
+| `outcome` | `CONFIRMED`, `RESCHEDULE_REQUESTED`, `CANCELLATION_REQUESTED`, `IN_SERVICE`, `NO_ANSWER` ou `PENDING` |
+
+O endpoint **ainda não tem autenticação** e a planilha tem nome, telefone e endereço dos clientes: com o túnel aberto, quem souber a URL consegue baixar. Os horários saem no fuso de `CLARA_TIME_ZONE` (padrão `America/Sao_Paulo`).
+
+A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`) e é gerada uma por vez, para não faltar memória.
 
 ## Cadastro de teste
 

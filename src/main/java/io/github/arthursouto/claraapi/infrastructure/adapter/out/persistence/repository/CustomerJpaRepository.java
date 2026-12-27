@@ -19,6 +19,13 @@ public interface CustomerJpaRepository extends JpaRepository<CustomerEntity, Lon
                and (c.chatId is null or c.chatId = :chatId)""")
     int linkChat(@Param("code") String code, @Param("chatId") long chatId);
 
+    /** Two registrations of the same phone at once must not fail: the second one reuses the customer. */
+    @Modifying
+    @Query(value = """
+            insert into cliente (nome, telefone, endereco) values (:name, :phone, :address)
+            on conflict (telefone) do nothing""", nativeQuery = true)
+    void insertIfAbsent(@Param("name") String name, @Param("phone") String phone, @Param("address") String address);
+
     @Query("select c from CustomerEntity c where c.phone = :phone")
     Optional<CustomerEntity> findByPhone(@Param("phone") String phone);
 }

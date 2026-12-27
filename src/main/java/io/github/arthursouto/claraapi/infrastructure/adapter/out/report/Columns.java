@@ -1,0 +1,49 @@
+package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
+
+import io.github.arthursouto.claraapi.domain.model.FollowUp;
+import io.github.arthursouto.claraapi.domain.model.ReportEntry;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.function.Function;
+
+/** The columns of the tables. */
+final class Columns {
+
+    enum Kind { NUMBER, TEXT, LONG_TEXT, CENTERED, PRIORITY, DATE, DATE_TIME }
+
+    record Column(String title, int width, Kind kind, Function<ReportEntry, Object> value) {
+    }
+
+    private static final Column NUMBER = new Column("Nº", 8, Kind.NUMBER, ReportEntry::number);
+    private static final Column NAME = new Column("Cliente", 28, Kind.TEXT, ReportEntry::customerName);
+    private static final Column PHONE = new Column("Telefone", 18, Kind.TEXT, ReportEntry::phone);
+    private static final Column ADDRESS = new Column("Endereço", 40, Kind.LONG_TEXT, ReportEntry::address);
+    private static final Column DATE = new Column("Data", 13, Kind.DATE, ReportEntry::date);
+    private static final Column SHIFT = new Column("Turno", 11, Kind.CENTERED, entry -> Labels.of(entry.shift()));
+    private static final Column OUTCOME =
+            new Column("Situação", 23, Kind.TEXT, entry -> Labels.of(entry.outcome()));
+    private static final Column NEW_DATE = new Column("Novo dia", 13, Kind.DATE, ReportEntry::newDate);
+    private static final Column NEW_SHIFT =
+            new Column("Novo turno", 14, Kind.CENTERED, entry -> Labels.of(entry.newShift()));
+    private static final Column REASON =
+            new Column("Motivo", 44, Kind.LONG_TEXT, ReportEntry::reason);
+    private static final Column ANSWERED =
+            new Column("Respondido em", 18, Kind.DATE_TIME, ReportEntry::answeredAt);
+
+    static final List<Column> ALL = List.of(
+            NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED);
+
+    private Columns() {
+    }
+
+    /** The columns of the list of things to do; only for appointments that have a follow-up. */
+    static List<Column> followUps(LocalDate today) {
+        Function<ReportEntry, FollowUp> followUp =
+                entry -> FollowUp.of(entry.outcome(), entry.date(), today).orElseThrow();
+        return List.of(
+                new Column("Prioridade", 13, Kind.PRIORITY, entry -> followUp.apply(entry).priority()),
+                new Column("O que fazer", 44, Kind.TEXT, entry -> Labels.of(followUp.apply(entry))),
+                NAME, PHONE, DATE, SHIFT, ADDRESS, OUTCOME, REASON, NUMBER);
+    }
+}

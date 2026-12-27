@@ -10,6 +10,13 @@ public record NewInstallation(String customerName, String phone, String address,
         if (isBlank(customerName) || isBlank(phone) || isBlank(address) || date == null || shift == null) {
             throw new InvalidInstallationException("Installation requires name, phone, address, date and shift");
         }
+        // The database cannot store the NUL character.
+        if ((customerName + phone + address).indexOf('\0') >= 0) {
+            throw new InvalidInstallationException("Name, phone and address must not contain the NUL character");
+        }
+        if (date.getYear() < 2000 || date.getYear() > 2100) {
+            throw new InvalidInstallationException("The installation date must be between 2000 and 2100");
+        }
     }
 
     private static boolean isBlank(String value) {

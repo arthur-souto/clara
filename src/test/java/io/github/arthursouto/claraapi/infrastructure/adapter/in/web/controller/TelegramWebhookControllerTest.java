@@ -53,7 +53,7 @@ class TelegramWebhookControllerTest {
         mockMvc.perform(update(TEXT_UPDATE).header(SECRET_HEADER, "test-secret"))
                 .andExpect(status().isOk());
 
-        verify(replyToMessage).reply(new IncomingMessage(new ChatId(-10), new MessageText("oi")));
+        verify(replyToMessage).reply(new IncomingMessage(1, new ChatId(-10), new MessageText("oi")));
     }
 
     @ParameterizedTest
@@ -78,8 +78,22 @@ class TelegramWebhookControllerTest {
         mockMvc.perform(update(body).header(SECRET_HEADER, "test-secret"))
                 .andExpect(status().isOk());
 
-        verify(startConversation).start(new InvitationCode("abc"), new ChatId(5));
+        verify(startConversation).start(1, new InvitationCode("abc"), new ChatId(5));
         verifyNoInteractions(replyToMessage);
+    }
+
+    @Test
+    void tellsTheChatWhenTheInvitationIsRefused() throws Exception {
+        String body = """
+                {"update_id": 1, "message": {"chat": {"id": 5}, "text": "/start abc"}}
+                """;
+        doThrow(new io.github.arthursouto.claraapi.domain.exceptions.ConflictException("linked"))
+                .when(startConversation).start(1, new InvitationCode("abc"), new ChatId(5));
+
+        mockMvc.perform(update(body).header(SECRET_HEADER, "test-secret"))
+                .andExpect(status().isOk());
+
+        verify(startConversation).refuse(new ChatId(5));
     }
 
     @ParameterizedTest
@@ -92,7 +106,7 @@ class TelegramWebhookControllerTest {
         mockMvc.perform(update(body).header(SECRET_HEADER, "test-secret"))
                 .andExpect(status().isOk());
 
-        verify(replyToMessage).reply(new IncomingMessage(new ChatId(5), new MessageText(text)));
+        verify(replyToMessage).reply(new IncomingMessage(1, new ChatId(5), new MessageText(text)));
         verifyNoInteractions(startConversation);
     }
 

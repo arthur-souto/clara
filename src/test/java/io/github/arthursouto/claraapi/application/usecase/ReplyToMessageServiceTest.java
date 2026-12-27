@@ -1,35 +1,281 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
-import io.github.arthursouto.claraapi.domain.exceptions.InvalidMessageTextException;
+import io.github.arthursouto.claraapi.domain.model.Reschedule;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import io.github.arthursouto.claraapi.domain.model.Appointment;
+import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
+import java.util.HashMap;
+import java.util.Map;
+import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
+import io.github.arthursouto.claraapi.domain.model.ConversationStep;
+import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
+import io.github.arthursouto.claraapi.domain.model.Installation;
+import io.github.arthursouto.claraapi.domain.model.InstallationStatus;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.MessageText;
-import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
+import io.github.arthursouto.claraapi.domain.model.Movement;
+import io.github.arthursouto.claraapi.domain.model.Shift;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReplyToMessageServiceTest {
 
-    private final List<OutgoingMessage> sent = new ArrayList<>();
-    private final ReplyToMessageService service = new ReplyToMessageService(sent::add);
+    private static final ChatId CHAT = new ChatId(5);
+    private static final String REASON_QUESTION =
+            "Entendi. Pode me contar o motivo de não querer mais a instalação?";
+
+    private Installation stored = new Installation(
+            new InvitationCode("abc"), "Ana", LocalDate.of(2026, 12, 29), Shift.MORNING, CHAT,
+            InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION);
+    private final List<CustomerAnswer> answers = new ArrayList<>();
+    private final List<String> sent = new ArrayList<>();
+    private final List<Movement> movements = new ArrayList<>();
+    private final InstallationRepository repository = new InstallationRepository() {
+        @Override
+        public Optional<Installation> findByCode(InvitationCode code) {
+            return Optional.of(stored);
+        }
+
+        @Override
+        public Optional<Installation> findActiveByChat(ChatId chatId) {
+            return Optional.of(stored)
+                    .filter(installation -> installation.chatId().equals(chatId))
+                    .filter(installation -> installation.step() != ConversationStep.FINISHED);
+        }
+
+        @Override
+        public void save(Installation installation, Movement movement) {
+            stored = installation;
+            movements.add(movement);
+        }
+
+        @Override
+        public List<Appointment> findAllByChat(ChatId chatId) {
+            return Optional.of(stored).filter(i -> i.chatId().equals(chatId))
+                    .map(i -> new Appointment(7, i)).stream().toList();
+        }
+
+        @Override
+        public Optional<Installation> findByNumber(ChatId chatId, long number) {
+            return number == 7 && stored.chatId().equals(chatId) ? Optional.of(stored) : Optional.empty();
+        }
+
+        @Override
+        public void recordAnswer(InvitationCode code, CustomerAnswer answer) {
+            answers.add(answer);
+        }
+    };
+    private final TransactionRunner transaction = new TransactionRunner() {
+        @Override
+        public <T> T execute(Supplier<T> work) {
+            return work.get();
+        }
+    };
+    private final Map<String, String> answered = new HashMap<>();
+    private final ProcessedMessages processed = new ProcessedMessages() {
+        @Override
+        public Optional<String> claim(ChatId chatId, long updateId) {
+            return Optional.ofNullable(answered.get(chatId.value() + ":" + updateId));
+        }
+
+        @Override
+        public void remember(ChatId chatId, long updateId, String answer) {
+            answered.put(chatId.value() + ":" + updateId, answer);
+        }
+    };
+    private long updates;
+    private final ReplyToMessageService service = new ReplyToMessageService(
+            repository, transaction, message -> sent.add(message.text().value()), processed, "Acme",
+            Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC));
 
     @Test
-    void repliesInTheSameChat() {
-        service.reply(new IncomingMessage(new ChatId(-7), new MessageText("oi")));
+    void confirms() {
+        say(" 1 ");
 
-        assertThat(sent).containsExactly(new OutgoingMessage(new ChatId(-7), new MessageText("Você disse: oi")));
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(answers).containsExactly(CustomerAnswer.confirmed());
+        assertThat(sent).containsExactly("Perfeito! Estamos nos deslocando.");
+        assertThat(movements).containsExactly(Movement.CONFIRMED);
     }
 
     @Test
-    void doesNotSendWhenTheReplyExceedsTheLimit() {
-        IncomingMessage message = new IncomingMessage(new ChatId(1), new MessageText("a".repeat(4096)));
+    void cancelsWithTheReason() {
+        say("3");
+        say("Contratei outra empresa");
 
-        assertThatThrownBy(() -> service.reply(message)).isInstanceOf(InvalidMessageTextException.class);
-        assertThat(sent).isEmpty();
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CANCELLATION_REQUESTED);
+        assertThat(answers).extracting(CustomerAnswer::reason).containsExactly("Contratei outra empresa");
+        assertThat(sent).containsExactly(
+                REASON_QUESTION, "Obrigado por avisar. Registramos o seu pedido de cancelamento.");
+        assertThat(movements).containsExactly(Movement.REASON_REQUESTED, Movement.CANCELLED);
+    }
+
+    @Test
+    void doesNotTakeAnOptionNumberAsTheReason() {
+        say("3");
+        say("3");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_REASON);
+        assertThat(answers).isEmpty();
+        assertThat(sent).containsExactly(REASON_QUESTION, REASON_QUESTION);
+        assertThat(movements).containsExactly(Movement.REASON_REQUESTED, Movement.REASON_REPEATED);
+    }
+
+    @Test
+    void reschedulesWithDayShiftAndReason() {
+        say("2");
+        say("05/01");
+        say("Tarde");
+        say("Vou viajar");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.RESCHEDULE_REQUESTED);
+        assertThat(answers).containsExactly(CustomerAnswer.rescheduled(
+                new Reschedule(LocalDate.of(2027, 1, 5), Shift.AFTERNOON), new MessageText("Vou viajar")));
+        assertThat(movements).containsExactly(
+                Movement.RESCHEDULE_REQUESTED, Movement.DAY_CHOSEN, Movement.SHIFT_CHOSEN, Movement.RESCHEDULED);
+        assertThat(sent.getLast()).startsWith("Anotado: 05/01, no turno da tarde.");
+    }
+
+    @Test
+    void asksForTheDayAgainWhenItPassedBeforeTheReason() {
+        stored = stored.askNewDay().chooseDay(LocalDate.of(2026, 12, 26)).chooseShift(Shift.MORNING);
+
+        say("viagem");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_DAY);
+        assertThat(answers).isEmpty();
+        assertThat(sent.getLast()).startsWith("A data escolhida já passou.");
+    }
+
+    @Test
+    void asksForTheDayOnceMoreAndThenForwards() {
+        say("2");
+        say("26/12");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_DAY_RETRY);
+        assertThat(sent.getLast()).startsWith("Não entendi a data.");
+
+        say("quinta");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.IN_SERVICE);
+        assertThat(answers).isEmpty();
+    }
+
+    @Test
+    void keepsTheQuestionOfTheRescheduleStepOnAGreeting() {
+        say("2");
+        say("amanhã");
+        say("oi");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_SHIFT);
+        assertThat(sent.getLast()).contains("1. Manhã");
+    }
+
+    @Test
+    void repeatsTheOptionsOnceAndThenForwards() {
+        say("talvez");
+        say("não sei");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.IN_SERVICE);
+        assertThat(sent).hasSize(2);
+        assertThat(sent.getFirst()).contains("1. Sim, estarei em casa");
+        assertThat(sent.getLast()).contains("atendente");
+        assertThat(movements).containsExactly(Movement.NOT_UNDERSTOOD, Movement.FORWARDED_TO_ATTENDANT);
+    }
+
+    @Test
+    void saysWhenNothingIsPending() {
+        say("1");
+        say("qualquer coisa");
+
+        assertThat(answers).containsExactly(CustomerAnswer.confirmed());
+        assertThat(sent.getLast()).startsWith("Olá! O que você quer fazer?");
+    }
+
+    @Test
+    void repeatsTheSameAnswerWhenAnUpdateIsRedelivered() {
+        IncomingMessage unclear = new IncomingMessage(99, CHAT, new MessageText("talvez"));
+
+        service.reply(unclear);
+        service.reply(unclear);
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION_RETRY);
+        assertThat(movements).containsExactly(Movement.NOT_UNDERSTOOD);
+        assertThat(sent).hasSize(2);
+        assertThat(sent.getFirst()).isEqualTo(sent.getLast());
+    }
+
+    @Test
+    void listsTheAppointmentsWithoutTakingTheCommandAsTheReason() {
+        say("3");
+        say("/agendamentos");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_REASON);
+        assertThat(sent.getLast()).contains("Nº 7, 29/12, manhã: aguardando sua resposta → /responder_7");
+    }
+
+    @Test
+    void asksAboutTheChosenAppointment() {
+        say("/responder_7");
+
+        assertThat(movements).containsExactly(Movement.SELECTED);
+        assertThat(sent.getLast()).contains("Aqui é da Acme", "29/12");
+    }
+
+    @Test
+    void doesNotReopenAnAnsweredAppointment() {
+        say("1");
+        say("/responder_7");
+        say("/pendentes");
+
+        assertThat(movements).containsExactly(Movement.CONFIRMED);
+        assertThat(sent).endsWith(
+                "Sua resposta para essa instalação já foi registrada.", "Você não tem agendamentos pendentes.");
+    }
+
+    @Test
+    void doesNotFindAnUnknownNumber() {
+        say("/responder_999");
+
+        assertThat(movements).isEmpty();
+        assertThat(sent.getLast()).startsWith("Não encontrei esse agendamento.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"oi", "Ois", "Oiee!", "Olá", "bom dia", "/ajuda"})
+    void remindsTheQuestionOnAGreetingWithoutCountingIt(String greeting) {
+        say(greeting);
+        say(greeting);
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
+        assertThat(movements).isEmpty();
+        assertThat(sent.getLast()).contains("1. Sim, estarei em casa", "/agendamentos");
+    }
+
+    @Test
+    void doesNotTakeAGreetingAsTheReason() {
+        say("3");
+        say("oi");
+
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_REASON);
+        assertThat(answers).isEmpty();
+    }
+
+    private void say(String text) {
+        service.reply(new IncomingMessage(++updates, CHAT, new MessageText(text)));
     }
 }

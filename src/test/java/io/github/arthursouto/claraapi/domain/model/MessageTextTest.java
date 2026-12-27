@@ -27,4 +27,9 @@ class MessageTextTest {
     void rejectsTextAboveTheLimit() {
         assertThatThrownBy(() -> new MessageText("a".repeat(4097))).isInstanceOf(InvalidMessageTextException.class);
     }
+
+    @org.junit.jupiter.api.Test
+    void dropsTheNulCharacter() {
+        org.assertj.core.api.Assertions.assertThat(new MessageText("a\0b").value()).isEqualTo("ab");
+    }
 }

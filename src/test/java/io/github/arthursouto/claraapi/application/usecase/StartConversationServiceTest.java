@@ -1,12 +1,18 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Appointment;
+import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
+import io.github.arthursouto.claraapi.domain.model.ConversationStep;
+import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
 import io.github.arthursouto.claraapi.domain.model.Installation;
+import io.github.arthursouto.claraapi.domain.model.InstallationStatus;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.MessageText;
+import io.github.arthursouto.claraapi.domain.model.Movement;
 import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
 import io.github.arthursouto.claraapi.domain.model.Shift;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,8 +41,10 @@ class StartConversationServiceTest {
             2. Não estarei, quero reagendar
             3. Não quero mais a instalação"""));
 
+    private long updates;
     private final Map<InvitationCode, Installation> stored = new HashMap<>();
     private final List<OutgoingMessage> sent = new ArrayList<>();
+    private final List<Movement> movements = new ArrayList<>();
     private final InstallationRepository repository = new InstallationRepository() {
         @Override
         public Optional<Installation> findByCode(InvitationCode code) {
@@ -44,8 +52,29 @@ class StartConversationServiceTest {
         }
 
         @Override
-        public void save(Installation installation) {
+        public Optional<Installation> findActiveByChat(ChatId chatId) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void save(Installation installation, Movement movement) {
             stored.put(installation.code(), installation);
+            movements.add(movement);
+        }
+
+        @Override
+        public List<Appointment> findAllByChat(ChatId chatId) {
+            return List.of();
+        }
+
+        @Override
+        public Optional<Installation> findByNumber(ChatId chatId, long number) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void recordAnswer(InvitationCode code, CustomerAnswer answer) {
+            throw new AssertionError("Starting a conversation records no answer");
         }
     };
     private final List<String> events = new ArrayList<>();
@@ -58,6 +87,18 @@ class StartConversationServiceTest {
             return result;
         }
     };
+    private final Map<String, String> answered = new HashMap<>();
+    private final ProcessedMessages processed = new ProcessedMessages() {
+        @Override
+        public Optional<String> claim(ChatId chatId, long updateId) {
+            return Optional.ofNullable(answered.get(chatId.value() + ":" + updateId));
+        }
+
+        @Override
+        public void remember(ChatId chatId, long updateId, String answer) {
+            answered.put(chatId.value() + ":" + updateId, answer);
+        }
+    };
     private final StartConversationService service = new StartConversationService(
             repository,
             transaction,
@@ -65,39 +106,69 @@ class StartConversationServiceTest {
                 events.add("send");
                 sent.add(message);
             },
+            processed,
             "Acme");
 
     @BeforeEach
     void storeInstallation() {
-        repository.save(new Installation(CODE, "Ana", LocalDate.of(2026, 12, 29), Shift.AFTERNOON, null));
+        stored.put(CODE, new Installation(CODE, "Ana", LocalDate.of(2026, 12, 29), Shift.AFTERNOON, null,
+                InstallationStatus.PENDING, ConversationStep.NOT_STARTED));
     }
 
     @Test
     void linksTheChatAndAsksForConfirmation() {
-        service.start(CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
 
         assertThat(stored.get(CODE).chatId()).isEqualTo(CHAT);
         assertThat(sent).containsExactly(CONFIRMATION);
     }
 
     @Test
+    void waitsForTheAnswer() {
+        service.start(++updates, CODE, CHAT);
+
+        assertThat(stored.get(CODE).step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
+    }
+
+    @Test
+    void doesNotReopenAnAnsweredConversation() {
+        service.start(++updates, CODE, CHAT);
+        stored.put(CODE, stored.get(CODE).confirm());
+        sent.clear();
+
+        service.start(++updates, CODE, CHAT);
+
+        assertThat(stored.get(CODE).status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(sent).containsExactly(new OutgoingMessage(
+                CHAT, new MessageText("Sua resposta para essa instalação já foi registrada.")));
+    }
+
+    @Test
+    void keepsTheHistoryOfTheLink() {
+        service.start(++updates, CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
+
+        assertThat(movements).containsExactly(Movement.CONVERSATION_STARTED, Movement.LINK_REOPENED);
+    }
+
+    @Test
     void sendsOnlyAfterTheTransactionCommits() {
-        service.start(CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
 
         assertThat(events).containsExactly("begin", "commit", "send");
     }
 
     @Test
     void asksAgainInTheSameChat() {
-        service.start(CODE, CHAT);
-        service.start(CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
 
         assertThat(sent).containsExactly(CONFIRMATION, CONFIRMATION);
     }
 
     @Test
     void tellsWhenTheInvitationIsUnknown() {
-        service.start(new InvitationCode("other"), CHAT);
+        service.start(++updates, new InvitationCode("other"), CHAT);
 
         assertThat(sent).containsExactly(new OutgoingMessage(
                 CHAT, new MessageText("Não encontrei esse convite. Confira o link que você recebeu.")));
@@ -105,11 +176,28 @@ class StartConversationServiceTest {
 
     @Test
     void doesNotAnswerAnotherChat() {
-        service.start(CODE, CHAT);
+        service.start(++updates, CODE, CHAT);
         sent.clear();
 
-        assertThatThrownBy(() -> service.start(CODE, new ChatId(6))).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.start(++updates, CODE, new ChatId(6))).isInstanceOf(ConflictException.class);
         assertThat(stored.get(CODE).chatId()).isEqualTo(CHAT);
         assertThat(sent).isEmpty();
+    }
+
+    @Test
+    void answersARedeliveryWithoutRecordingItAgain() {
+        service.start(1, CODE, CHAT);
+        service.start(1, CODE, CHAT);
+
+        assertThat(sent).containsExactly(CONFIRMATION, CONFIRMATION);
+        assertThat(movements).containsExactly(Movement.CONVERSATION_STARTED);
+    }
+
+    @Test
+    void refusesWithoutRevealingWhoTheInvitationBelongsTo() {
+        service.refuse(CHAT);
+
+        assertThat(sent).containsExactly(new OutgoingMessage(CHAT, new MessageText(
+                "Não foi possível usar esse convite neste chat. Envie /agendamentos para ver os seus.")));
     }
 }

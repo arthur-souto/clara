@@ -1,7 +1,12 @@
 package io.github.arthursouto.claraapi.application.port.out;
 
+import io.github.arthursouto.claraapi.domain.model.Appointment;
+import java.util.List;
+import io.github.arthursouto.claraapi.domain.model.ChatId;
+import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
 import io.github.arthursouto.claraapi.domain.model.Installation;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
+import io.github.arthursouto.claraapi.domain.model.Movement;
 
 import java.util.Optional;
 
@@ -9,5 +14,17 @@ public interface InstallationRepository {
 
     Optional<Installation> findByCode(InvitationCode code);
 
-    void save(Installation installation);
+    /** The installation of this chat whose conversation is still open, locked until the transaction ends. */
+    Optional<Installation> findActiveByChat(ChatId chatId);
+
+    /** Saves the installation and appends the movement to its history. */
+    void save(Installation installation, Movement movement);
+
+    /** Every installation of the customer of this chat, the latest date first. */
+    List<Appointment> findAllByChat(ChatId chatId);
+
+    /** An installation of this chat by its number, locked until the transaction ends. */
+    Optional<Installation> findByNumber(ChatId chatId, long number);
+
+    void recordAnswer(InvitationCode code, CustomerAnswer answer);
 }
