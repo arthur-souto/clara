@@ -6,6 +6,8 @@ Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação co
 
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
+**Ainda não está pronto para produção.** O que falta está em [docs/producao.md](docs/producao.md).
+
 ## Resumo
 
 | | |

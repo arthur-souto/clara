@@ -1,0 +1,45 @@
+# O que falta para ir para produção
+
+Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estão em ordem de prioridade.
+
+## Bloqueia a publicação
+
+### Segurança
+
+- [ ] **Autenticação no relatório.** `GET /reports/appointments.xlsx` entrega nome, telefone e endereço de todos os clientes a quem souber a URL.
+- [ ] **Perfil `dev` desligado.** Com ele, `POST /dev/installations` cadastra sem autenticação.
+- [ ] **Swagger desligado ou protegido.** `/swagger-ui.html` e `/v3/api-docs` estão habilitados por padrão (`springdoc.api-docs.enabled` e `springdoc.swagger-ui.enabled`).
+- [ ] **Segredos fora do `.env`.** Token do bot, secret do webhook e senha do banco em um cofre de segredos. A senha padrão `clara` não pode ir para o servidor.
+
+### Dados pessoais (LGPD)
+
+- [ ] Definir quem acessa os dados dos clientes e por quanto tempo eles são guardados.
+- [ ] Limpar `mensagem_processada`: guarda o texto enviado, que pode conter o nome do cliente, e apagar o cliente não apaga essas linhas.
+- [ ] Criar uma forma de excluir um cliente a pedido. Hoje é por SQL, apagando `resposta`, `instalacao` e `cliente` nessa ordem.
+
+### Infraestrutura
+
+- [ ] Hospedagem com HTTPS e domínio fixo no lugar do ngrok, e o webhook registrado nessa URL.
+- [ ] PostgreSQL gerenciado, com backup e restauração testada. O `docker-compose.yml` é só para desenvolvimento.
+- [ ] Empacotamento para o deploy (não há `Dockerfile`) e publicação pelo CI, que hoje só compila e testa.
+
+## Necessário para a operação
+
+- [ ] **RF01, cadastro de instalações:** importar a planilha do operador. Hoje só existe o cadastro de teste.
+- [ ] **Canal:** no Telegram o bot não inicia a conversa; o cliente precisa abrir o link. Para enviar a partir do telefone, o caminho é a API oficial do WhatsApp, que pode ter custo por mensagem.
+- [ ] **RF07, cliente não responde:** lembrete após 30 minutos, status `SEM_RESPOSTA` e aviso ao operador.
+- [ ] **Aviso ao atendente:** "em atendimento" é só um status. Ninguém é avisado, embora o bot diga ao cliente que um atendente vai continuar.
+- [ ] **Confirmação do reagendamento:** o bot registra o dia e o turno pedidos, mas não consulta a agenda nem há como a empresa aprovar ou recusar a nova data.
+
+## Qualidade e acompanhamento
+
+- [ ] Testes automatizados com um PostgreSQL real (por exemplo, Testcontainers). Hoje as consultas e migrations não são cobertas pelo `./mvnw verify`.
+- [ ] Alertas para erros `500`, falhas de envio (`Message delivery failed`) e erros de entrega no `getWebhookInfo`.
+- [ ] Destino para os logs, métricas e traces. A exportação de métricas está desligada.
+- [ ] Teste de carga no ambiente final, considerando os limites de envio do Telegram. Os testes já feitos foram locais, com um Telegram falso.
+
+## Melhorias conhecidas
+
+- [ ] Opção de voltar quando o cliente digita `2` ou `3` por engano.
+- [ ] Permitir cancelar um agendamento já confirmado.
+- [ ] Responder a fotos, figurinhas e áudios; hoje o bot só lê texto.
