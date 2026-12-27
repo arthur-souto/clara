@@ -2,6 +2,8 @@
 
 Itens marcados com **(+)** foram acrescentados ao pedido original e precisam de confirmação.
 
+O que falta para ir para produção está em [producao.md](producao.md).
+
 ## Objetivo
 
 Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancelamento, e gerar uma base em Excel.
@@ -17,6 +19,7 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 | RF05: Cliente desiste | feito, respondendo com o número `3` |
 | RF06: Resposta não entendida | feito, sem aviso ao atendente |
 | RF07: Cliente não responde | pendente |
+| RF09: Consultar agendamentos | feito |
 | RF08: Exportar para Excel | feito |
 
 No RF02, a mensagem usa "Olá" e a data da instalação no lugar de "Bom dia" e "hoje", porque o cliente pode abrir o link em outro momento.
@@ -47,9 +50,10 @@ hoje, no turno da manhã. Você estará em casa para receber o técnico?
 
 ### RF04: Cliente quer reagendar
 
-- O bot pergunta o dia e depois o turno.
-- O bot registra o novo dia e o novo turno.
-- O bot não aceita data passada. (+)
+- O bot pergunta o dia, depois o turno e depois o motivo. (+)
+- O bot registra o novo dia, o novo turno e o motivo.
+- O bot não aceita data passada nem além de 90 dias. (+)
+- A data original não muda; a empresa confirma o novo horário.
 - O status muda para `REAGENDAMENTO_SOLICITADO`.
 
 ### RF05: Cliente desiste
@@ -79,12 +83,21 @@ O operador baixa um arquivo `.xlsx`, com filtro por data e status, e estas colun
 - Status
 - Novo dia
 - Novo turno
-- Motivo do cancelamento
+- Motivo (do reagendamento ou do cancelamento)
 - Horário da resposta
+
+Além da lista completa, a planilha tem um resumo com taxas de resposta e de confirmação, as ações pendentes por prioridade e a agenda por data e turno. (+)
+
+Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem não entendida e visita de hoje ou passada sem confirmação; **média** para visita de amanhã sem resposta; **baixa** para as demais sem resposta.
+
+### RF09: Consultar agendamentos (+)
+
+- `/agendamentos` lista os agendamentos do chat com a situação de cada um.
+- `/pendentes` lista os que aguardam resposta, e o cliente escolhe qual responder.
 
 ## Casos de conversa
 
-Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos.
+Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos. Na implementação atual, o cliente escolhe a opção pelo número (`1`, `2` ou `3`), não por frases como as abaixo.
 
 ### Caso A: cliente estará em casa
 
@@ -112,11 +125,13 @@ Bot:     Sem problema! Em qual dia você estará em casa?
 Cliente: 29/12
 Bot:     E qual turno prefere: manhã ou tarde?
 Cliente: Tarde
-Bot:     Anotado: 29/12, à tarde. Vamos confirmar o novo horário com você.
+Bot:     Pode me contar o motivo do reagendamento?
+Cliente: Vou estar viajando
+Bot:     Anotado: 29/12, no turno da tarde. Vamos confirmar o novo horário com você.
 ```
 
 - **Status final:** `REAGENDAMENTO_SOLICITADO`
-- **Dados registrados:** novo dia, novo turno e horário da resposta
+- **Dados registrados:** novo dia, novo turno, motivo e horário da resposta
 - **Requisitos:** RF02 e RF04
 
 ### Caso C: cliente não quer mais a instalação
@@ -137,7 +152,7 @@ Bot:     Obrigado por avisar. Registramos o seu pedido de cancelamento.
 
 1. **Canal:** no Telegram, o bot não pode iniciar conversa com quem nunca falou com ele, então o RF02 não funciona só com o telefone do cliente. O canal indicado é o WhatsApp, pela API oficial, que pode ter custo por mensagem. O Telegram serve para demonstrar o fluxo.
 2. **Mensagem do RF03:** se o técnico não sai na hora, usar "Perfeito, instalação confirmada para hoje de manhã".
-3. **Reagendamento:** definir se o bot só anota a preferência ou consulta a agenda dos técnicos. Sugestão para a primeira versão: só anotar.
+3. **Reagendamento:** decidido para a primeira versão que o bot só anota a preferência. Falta definir como a empresa aprova ou recusa a nova data.
 4. **Dados pessoais:** definir quem acessa nome, telefone e endereço, e o prazo para apagar esses dados, conforme a LGPD.
    - Pendente: adicionar autenticação ao relatório em Excel (`/reports/appointments.xlsx`).
    - Pendente: a tabela `mensagem_processada` guarda o texto enviado, que pode conter o nome do cliente. Não há limpeza automática, e apagar o cliente não apaga essas linhas.

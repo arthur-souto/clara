@@ -2,7 +2,7 @@
 
 Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
-Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`).
+Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`). O cliente também consulta os próprios agendamentos, e a empresa baixa um [relatório em Excel](#relatório-em-excel).
 
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
@@ -28,8 +28,8 @@ io.github.arthursouto.claraapi
 │   ├── port.out      o que a aplicação precisa de fora
 │   └── usecase       implementação dos casos de uso
 └── infrastructure
-    ├── adapter.in    webhook e endpoint de teste
-    ├── adapter.out   Telegram e PostgreSQL (JPA)
+    ├── adapter.in    webhook, relatório e endpoint de teste
+    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC) e Excel (Apache POI)
     ├── config        beans e propriedades
     └── logging       logs em JSON
 ```
@@ -66,6 +66,7 @@ As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem 
 | `TELEGRAM_WEBHOOK_SECRET` | sim | | confere se a chamada ao webhook veio do Telegram |
 | `TELEGRAM_BOT_USERNAME` | só com `asUrl=true` | | nome do bot, sem `@`, usado no link de convite |
 | `CLARA_COMPANY_NAME` | não | `Clara` | nome da empresa na mensagem; se definida, não pode ficar vazia |
+| `CLARA_TIME_ZONE` | não | `America/Sao_Paulo` | fuso usado para saber o dia de hoje no reagendamento e mostrar os horários do relatório |
 | `DB_URL` | não | `jdbc:postgresql://localhost:5432/clara` | endereço do banco |
 | `DB_USERNAME` / `DB_PASSWORD` | não | `clara` / `clara` | acesso ao banco |
 | `DB_PORT` | não | `5432` | porta publicada pelo Docker Compose |
@@ -82,14 +83,17 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | `/start CODIGO` já usado por outro chat, ou de outro cliente num chat já vinculado | avisa que o convite não pode ser usado ali e registra `Invitation refused` |
 | `1`, com a confirmação pendente | marca como confirmada |
 | `2`, com a confirmação pendente | pergunta o dia, o turno e o motivo, e registra o pedido de reagendamento |
-| data ou turno não entendido no reagendamento | pergunta de novo uma vez; depois marca como em atendimento |
+| data ou turno não entendido no reagendamento | explica (data passada, além de 90 dias ou não entendida) e pergunta de novo uma vez; depois marca como em atendimento |
 | `3`, com a confirmação pendente | pergunta o motivo e, na resposta, registra o pedido de cancelamento |
 | outro texto, com a confirmação pendente | repete as opções uma vez; depois marca como em atendimento |
 | `/agendamentos` (ou `/start`, `menu`) | lista os agendamentos do chat, com o status |
 | `/pendentes` | lista só os que aguardam resposta |
 | `/responder_N` | pergunta sobre o agendamento `N`; o próximo `1`, `2` ou `3` vale para ele |
+| foto, áudio, figurinha e outras mensagens sem texto | nada |
 | saudação (`oi`, `ois`, `olá`, `bom dia`, `/ajuda`) com a conversa aberta | repete a pergunta e mostra os comandos, sem contar como não entendido |
 | qualquer outro texto sem conversa aberta | mostra os comandos |
+
+No reagendamento, o dia pode ser `05/01`, `05/01/2027`, `hoje` ou `amanhã`, de hoje até 90 dias; o turno, `1`/`manhã` ou `2`/`tarde`. Se o dia escolhido passar antes de o cliente terminar, o bot pergunta de novo. A data original da instalação não muda: o pedido fica para a empresa confirmar.
 
 - O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.
 - Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações; a resposta vale só para a última em que houve interação. Depois de respondida, é preciso escolher outra em `/pendentes`.
@@ -141,7 +145,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova (`V2__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V7__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -151,7 +155,7 @@ docker compose exec -T postgres psql -U clara -d clara -c "UPDATE cliente SET ch
 
 ## Histórico e rastreio
 
-Cada movimentação (cadastro, abertura do link e resposta do cliente) é gravada na tabela `movimentacao`, na mesma transação da mudança, com o status e o passo resultantes. O texto digitado pelo cliente não é guardado ali.
+Cada movimentação (cadastro, abertura do link, escolha do agendamento e resposta do cliente) é gravada na tabela `movimentacao`, na mesma transação da mudança, com o status e o passo resultantes. O texto digitado pelo cliente não é guardado ali.
 
 ```shell
 docker compose exec -T postgres psql -U clara -d clara -c "SELECT * FROM movimentacao ORDER BY id;"
