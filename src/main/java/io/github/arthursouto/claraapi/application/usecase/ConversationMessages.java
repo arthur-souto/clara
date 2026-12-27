@@ -7,6 +7,7 @@ import io.github.arthursouto.claraapi.domain.model.Installation;
 import io.github.arthursouto.claraapi.domain.model.InstallationStatus;
 import io.github.arthursouto.claraapi.domain.model.Shift;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -24,6 +25,16 @@ final class ConversationMessages {
             "Sem problema! Em qual dia você estará em casa? Responda no formato dia/mês, por exemplo 05/01.";
     static final String INVALID_DAY = "Não entendi a data. Informe um dia a partir de hoje, nos próximos "
             + RequestedDay.MAX_DAYS_AHEAD + " dias, no formato dia/mês.";
+    static String dayProblem(RequestedDay.Problem problem, LocalDate today) {
+        return switch (problem) {
+            case UNREADABLE -> INVALID_DAY;
+            case PAST -> "Essa data já passou. Informe um dia a partir de hoje, no formato dia/mês.";
+            case TOO_FAR -> "Só consigo agendar até "
+                    + today.plusDays(RequestedDay.MAX_DAYS_AHEAD).format(FULL_DATE_FORMAT)
+                    + ". Informe um dia até essa data.";
+        };
+    }
+
     static final String NEW_SHIFT = """
             Qual turno você prefere?
 
@@ -34,6 +45,7 @@ final class ConversationMessages {
     /** Keeps the list well below the size limit of a Telegram message. */
     private static final int LIST_LIMIT = 20;
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM");
+    private static final DateTimeFormatter FULL_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String ALREADY_ANSWERED = "Sua resposta para essa instalação já foi registrada.";
     private static final String CONFIRMATION = """
             Olá, %s! Aqui é da %s. Sua instalação está marcada para %s, no turno da %s. \

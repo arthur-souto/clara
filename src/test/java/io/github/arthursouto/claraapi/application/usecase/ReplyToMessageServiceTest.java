@@ -167,7 +167,7 @@ class ReplyToMessageServiceTest {
         say("26/12");
 
         assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_DAY_RETRY);
-        assertThat(sent.getLast()).startsWith("Não entendi a data.");
+        assertThat(sent.getLast()).startsWith("Essa data já passou.");
 
         say("quinta");
 

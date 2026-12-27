@@ -41,6 +41,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private static final String CONFIRMED = "Perfeito! Estamos nos deslocando.";
     private static final String CANCELLED = "Obrigado por avisar. Registramos o seu pedido de cancelamento.";
     private static final String FORWARDED = "Não consegui entender. Um atendente vai continuar a conversa.";
+    private static final String PAST_DAY_FORWARDED =
+            "Essa data já passou. Um atendente vai continuar a conversa.";
     private static final String REPEAT =
             "Não entendi. Responda com o número de uma das opções:\n\n" + ConversationMessages.OPTIONS;
 
@@ -125,7 +127,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                     : cancel(installation, text);
             case AWAITING_DAY, AWAITING_DAY_RETRY -> RequestedDay.from(text, LocalDate.now(clock))
                     .map(day -> chooseDay(installation, day))
-                    .orElseGet(() -> repeatOrForward(installation, ConversationMessages.INVALID_DAY));
+                    .orElseGet(() -> rejectDay(installation, text));
             case AWAITING_SHIFT, AWAITING_SHIFT_RETRY -> RequestedShift.from(text)
                     .map(shift -> chooseShift(installation, shift))
                     .orElseGet(() -> repeatOrForward(installation, ConversationMessages.NEW_SHIFT));
@@ -170,6 +172,14 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private String chooseDay(Installation installation, LocalDate day) {
         installations.save(installation.chooseDay(day), Movement.DAY_CHOSEN);
         return ConversationMessages.NEW_SHIFT;
+    }
+
+    private String rejectDay(Installation installation, MessageText text) {
+        LocalDate today = LocalDate.now(clock);
+        RequestedDay.Problem problem = RequestedDay.problemWith(text, today);
+        String answer = repeatOrForward(installation, ConversationMessages.dayProblem(problem, today));
+        // The attendant message says "I did not understand", which is not true of a date that was read.
+        return problem == RequestedDay.Problem.PAST && answer.equals(FORWARDED) ? PAST_DAY_FORWARDED : answer;
     }
 
     private String chooseShift(Installation installation, Shift shift) {

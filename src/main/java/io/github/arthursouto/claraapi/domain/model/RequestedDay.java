@@ -15,18 +15,43 @@ public final class RequestedDay {
 
     private static final Pattern DATE = Pattern.compile("(?:dia )?(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?");
 
+    public enum Problem {
+        UNREADABLE,
+        PAST,
+        TOO_FAR
+    }
+
     private RequestedDay() {
     }
 
     /** Empty when the text is not a date, is in the past or is too far ahead. */
     public static Optional<LocalDate> from(MessageText text, LocalDate today) {
-        String value = text.value().strip().toLowerCase(java.util.Locale.ROOT);
-        Optional<LocalDate> day = switch (value) {
+        return read(normalize(text), today)
+                .filter(date -> !date.isBefore(today) && !date.isAfter(today.plusDays(MAX_DAYS_AHEAD)));
+    }
+
+    /** Why a text that {@link #from} rejects was not accepted. */
+    public static Problem problemWith(MessageText text, LocalDate today) {
+        String value = normalize(text);
+        Optional<LocalDate> day = read(value, today);
+        if (day.isEmpty()) {
+            return Problem.UNREADABLE;
+        }
+        // A day typed without the year that only comes again next year is, for the customer, a day gone by.
+        boolean nextYear = value.indexOf('/') == value.lastIndexOf('/') && day.get().getYear() > today.getYear();
+        return day.get().isBefore(today) || nextYear ? Problem.PAST : Problem.TOO_FAR;
+    }
+
+    private static String normalize(MessageText text) {
+        return text.value().strip().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static Optional<LocalDate> read(String value, LocalDate today) {
+        return switch (value) {
             case "hoje" -> Optional.of(today);
             case "amanhã", "amanha" -> Optional.of(today.plusDays(1));
             default -> parse(value, today);
         };
-        return day.filter(date -> !date.isBefore(today) && !date.isAfter(today.plusDays(MAX_DAYS_AHEAD)));
     }
 
     private static Optional<LocalDate> parse(String value, LocalDate today) {

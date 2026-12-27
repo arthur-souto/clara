@@ -26,6 +26,13 @@ class RequestedDayTest {
         assertThat(RequestedDay.from(new MessageText(text), TODAY)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({"20/12,PAST", "26/12,PAST", "05/01/2026,PAST", "01/06/2027,TOO_FAR", "31/02,UNREADABLE",
+            "quinta,UNREADABLE"})
+    void tellsWhyTheDayWasRejected(String text, RequestedDay.Problem expected) {
+        assertThat(RequestedDay.problemWith(new MessageText(text), TODAY)).isEqualTo(expected);
+    }
+
     @Test
     void readsTheShift() {
         assertThat(RequestedShift.from(new MessageText(" Manhã "))).contains(Shift.MORNING);
