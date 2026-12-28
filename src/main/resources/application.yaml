@@ -31,6 +31,12 @@ management:
         enabled: false
 
 clara:
+  # Cloudflare R2, for the profile photos.
+  storage:
+    endpoint: ${CLARA_R2_ENDPOINT:}
+    bucket: ${CLARA_R2_BUCKET:}
+    access-key-id: ${CLARA_R2_ACCESS_KEY_ID:}
+    secret-access-key: ${CLARA_R2_SECRET_ACCESS_KEY:}
   auth:
     private-key: ${CLARA_JWT_PRIVATE_KEY:}
     admin-email: ${CLARA_ADMIN_EMAIL:}

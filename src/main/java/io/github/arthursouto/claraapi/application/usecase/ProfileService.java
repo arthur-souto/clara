@@ -1,0 +1,83 @@
+package io.github.arthursouto.claraapi.application.usecase;
+
+import io.github.arthursouto.claraapi.application.port.in.ProfileUseCase;
+import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
+import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
+import io.github.arthursouto.claraapi.application.port.out.UserRepository;
+import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
+import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
+import io.github.arthursouto.claraapi.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.claraapi.domain.model.Profile;
+import io.github.arthursouto.claraapi.domain.model.ProfilePhoto;
+import io.github.arthursouto.claraapi.domain.model.StoredPhoto;
+import io.github.arthursouto.claraapi.domain.model.User;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
+public class ProfileService implements ProfileUseCase {
+
+    private final UserRepository users;
+    private final PasswordHasher hasher;
+    private final PhotoStorage photos;
+
+    public ProfileService(UserRepository users, PasswordHasher hasher, PhotoStorage photos) {
+        this.photos = photos;
+        this.users = users;
+        this.hasher = hasher;
+    }
+
+    @Override
+    public Profile find(long userId) {
+        User user = user(userId);
+        return new Profile(user.id(), user.name(), user.email(), users.findPhoto(userId).isPresent());
+    }
+
+    @Override
+    public Profile update(long userId, String name, String email, String currentPassword) {
+        User user = user(userId);
+        String newEmail = email.strip().toLowerCase(Locale.ROOT);
+        boolean emailChanges = !newEmail.equals(user.email());
+        // A password that was sent is always checked, so that no request can pass a wrong one.
+        if (currentPassword != null && !hasher.matches(currentPassword, user.passwordHash())) {
+            throw new BusinessRuleException("The current password is incorrect");
+        }
+        if (emailChanges && currentPassword == null) {
+            throw new BusinessRuleException("The current password is required to change the e-mail");
+        }
+        if (emailChanges && users.findByEmail(newEmail).isPresent()) {
+            throw new ConflictException("This e-mail is already in use");
+        }
+        users.update(userId, name.strip(), newEmail);
+        return find(userId);
+    }
+
+    @Override
+    public Optional<ProfilePhoto> photo(long userId) {
+        return users.findPhoto(userId).flatMap(stored -> photos.get(stored.key())
+                .map(content -> new ProfilePhoto(stored.contentType(), content)));
+    }
+
+    @Override
+    public void changePhoto(long userId, byte[] content) {
+        ProfilePhoto photo = ProfilePhoto.of(content);
+        Optional<StoredPhoto> previous = users.findPhoto(userId);
+        // A new key each time: the old file is only removed once nothing points to it.
+        String key = "users/" + userId + "/" + UUID.randomUUID();
+        photos.put(key, photo);
+        users.setPhoto(userId, new StoredPhoto(key, photo.contentType()));
+        previous.ifPresent(old -> photos.discard(old.key()));
+    }
+
+    @Override
+    public void removePhoto(long userId) {
+        users.findPhoto(userId).ifPresent(old -> {
+            users.setPhoto(userId, null);
+            photos.discard(old.key());
+        });
+    }
+
+    private User user(long id) {
+        return users.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+    }
+}

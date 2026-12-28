@@ -18,6 +18,21 @@ class CreateFirstUserServiceTest {
     private final List<String> stored = new ArrayList<>();
     private final UserRepository users = new UserRepository() {
         @Override
+        public void update(long id, String name, String email) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public java.util.Optional<io.github.arthursouto.claraapi.domain.model.StoredPhoto> findPhoto(long id) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void setPhoto(long id, io.github.arthursouto.claraapi.domain.model.StoredPhoto photo) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public Optional<User> findByEmail(String email) {
             return Optional.empty();
         }

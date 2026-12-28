@@ -1,7 +1,10 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
 import io.github.arthursouto.claraapi.application.port.in.CreateFirstUserUseCase;
+import io.github.arthursouto.claraapi.application.port.in.ProfileUseCase;
+import io.github.arthursouto.claraapi.application.usecase.ProfileService;
 import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
+import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
 import io.github.arthursouto.claraapi.application.port.out.TokenIssuer;
 import io.github.arthursouto.claraapi.application.port.out.UserRepository;
 import io.github.arthursouto.claraapi.application.usecase.SessionService;
@@ -156,6 +159,11 @@ public class SecurityConfig {
             AuthProperties properties) {
         return new SessionService(users, hasher, tokens, refreshTokens, transaction,
                 properties.sessionLifetime(), Clock.systemUTC());
+    }
+
+    @Bean
+    ProfileUseCase profileUseCase(UserRepository users, PasswordHasher hasher, PhotoStorage photos) {
+        return new ProfileService(users, hasher, photos);
     }
 
     @Bean

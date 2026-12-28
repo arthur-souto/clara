@@ -6,6 +6,7 @@ import io.github.arthursouto.claraapi.domain.exceptions.DomainException;
 import io.github.arthursouto.claraapi.domain.exceptions.InvalidCredentialsException;
 import io.github.arthursouto.claraapi.domain.exceptions.InvalidRefreshTokenException;
 import io.github.arthursouto.claraapi.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.claraapi.domain.exceptions.StorageUnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +55,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, exception.retryAfter().toSeconds())))
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage()));
+    }
+
+    @ExceptionHandler(StorageUnavailableException.class)
+    public ProblemDetail handleStorageUnavailable(StorageUnavailableException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
     }
 
     @ExceptionHandler(ConflictException.class)

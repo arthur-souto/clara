@@ -1,8 +1,12 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
 import io.github.arthursouto.claraapi.application.port.out.UserRepository;
+import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
+import io.github.arthursouto.claraapi.domain.model.StoredPhoto;
 import io.github.arthursouto.claraapi.domain.model.User;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import java.sql.Types;
 import java.util.Optional;
 
 public class JdbcUserRepository implements UserRepository {
@@ -42,6 +46,37 @@ public class JdbcUserRepository implements UserRepository {
                 .param("name", name)
                 .param("email", email)
                 .param("hash", passwordHash)
+                .update();
+    }
+
+    @Override
+    public void update(long id, String name, String email) {
+        try {
+            jdbc.sql("update usuario set nome = :name, email = :email where id = :id")
+                    .param("id", id)
+                    .param("name", name)
+                    .param("email", email)
+                    .update();
+        } catch (DuplicateKeyException exception) {
+            // Someone took the address between the check and this statement.
+            throw new ConflictException("This e-mail is already in use");
+        }
+    }
+
+    @Override
+    public Optional<StoredPhoto> findPhoto(long id) {
+        return jdbc.sql("select foto_chave, foto_tipo from usuario where id = :id and foto_chave is not null")
+                .param("id", id)
+                .query((row, number) -> new StoredPhoto(row.getString("foto_chave"), row.getString("foto_tipo")))
+                .optional();
+    }
+
+    @Override
+    public void setPhoto(long id, StoredPhoto photo) {
+        jdbc.sql("update usuario set foto_chave = :key, foto_tipo = :type where id = :id")
+                .param("id", id)
+                .param("key", photo == null ? null : photo.key(), Types.VARCHAR)
+                .param("type", photo == null ? null : photo.contentType(), Types.VARCHAR)
                 .update();
     }
 }

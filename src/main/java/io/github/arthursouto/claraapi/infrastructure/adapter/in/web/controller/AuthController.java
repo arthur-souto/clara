@@ -7,7 +7,6 @@ import io.github.arthursouto.claraapi.domain.model.Session;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.RefreshTokenRequest;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.LoginRequest;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.response.LoginResponse;
-import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.security.AuthenticatedUser;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.security.LoginRateLimiter;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -16,7 +15,6 @@ import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -76,11 +74,6 @@ public class AuthController {
                         session.accessToken().expiresIn().toSeconds(),
                         session.refreshToken(),
                         session.refreshExpiresIn().toSeconds()));
-    }
-
-    @GetMapping("/api/me")
-    public AuthenticatedUser me(@AuthenticationPrincipal AuthenticatedUser user) {
-        return user;
     }
 
     /** The public key, for other services to check the tokens. */

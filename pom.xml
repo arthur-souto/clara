@@ -19,6 +19,7 @@
         <logstash-encoder.version>9.0</logstash-encoder.version>
         <lombok.version>1.18.48</lombok.version>
         <springdoc.version>3.3.0</springdoc.version>
+        <aws-sdk.version>2.61.7</aws-sdk.version>
         <poi.version>6.0.1</poi.version>
     </properties>
 
@@ -84,6 +85,31 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+        <!-- Cloudflare R2 speaks S3. The small HTTP client is enough, so the SDK's defaults are left out. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws-sdk.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache5-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>${aws-sdk.version}</version>
         </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>

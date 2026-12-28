@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(
-        controllers = AuthController.class,
+        controllers = {AuthController.class, ProfileController.class},
         properties = {"telegram.bot-token=t", "telegram.webhook-secret=s", "clara.auth.allow-temporary-key=true"})
 @Import(SecurityConfig.class)
 @EnableConfigurationProperties(TelegramProperties.class)
@@ -57,6 +57,9 @@ class SecurityTest {
     private PasswordHasher hasher;
 
     @MockitoBean
+    private io.github.arthursouto.claraapi.application.port.out.PhotoStorage photos;
+
+    @MockitoBean
     private io.github.arthursouto.claraapi.application.port.out.RefreshTokenStore refreshTokens;
 
     @MockitoBean
@@ -72,6 +75,7 @@ class SecurityTest {
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty());
+        when(users.findById(7)).thenReturn(Optional.of(ANA));
         mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + tokens.issue(ANA).value()))
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.email").value("ana@exemplo.com"));
