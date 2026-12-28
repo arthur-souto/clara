@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.ReportTracking;
+import io.github.arthursouto.claraapi.domain.model.VisitResult;
 import io.github.arthursouto.claraapi.domain.model.AppointmentOutcome;
 import io.github.arthursouto.claraapi.domain.model.ReportEntry;
 import io.github.arthursouto.claraapi.domain.model.ReportFilter;
@@ -63,6 +65,36 @@ class ExcelReportWriterTest {
             summary.getRow(3).getCell(1).setCellValue("Tarde");
             workbook.getCreationHelper().createFormulaEvaluator().evaluateAll();
             assertThat(summary.getRow(6).getCell(0).getNumericCellValue()).isZero();
+        }
+    }
+
+    @Test
+    void countsARescheduledInstallationOnceAndAsksNothingAboutTheOldOne() throws IOException {
+        var old = new ReportEntry(1, "Ana", "1", "Rua 1", LocalDate.of(2026, 12, 29), Shift.MORNING,
+                AppointmentOutcome.RESCHEDULE_REQUESTED, LocalDate.of(2027, 1, 8), Shift.MORNING, "Viagem", null,
+                new ReportTracking(null, 2L, null, null, true, false, null));
+        var replacement = new ReportEntry(2, "Ana", "1", "Rua 1", LocalDate.of(2027, 1, 8), Shift.MORNING,
+                AppointmentOutcome.CONFIRMED, null, null, null, null,
+                new ReportTracking(1L, null, null, null, false, false, VisitResult.CUSTOMER_ABSENT));
+
+        try (XSSFWorkbook workbook = read(List.of(old, replacement))) {
+            Sheet summary = workbook.getSheet("Resumo");
+            assertThat(summary.getRow(6).getCell(0).getNumericCellValue()).isEqualTo(1);
+            assertThat(summary.getRow(6).getCell(2).getNumericCellValue()).isEqualTo(1);
+            assertThat(summary.getRow(6).getCell(4).getNumericCellValue()).isEqualTo(1);
+            assertThat(summary.getRow(6).getCell(5).getNumericCellValue()).isEqualTo(1);
+
+            Row first = workbook.getSheet("Agendamentos").getRow(4);
+            assertThat(first.getCell(12).getNumericCellValue()).isEqualTo(2);
+            assertThat(first.getCell(15).getStringCellValue()).isEqualTo("Não vá");
+            assertThat(first.getCell(18).getStringCellValue()).isEqualTo("Não");
+            assertThat(workbook.getSheet("Agendamentos").getRow(5).getCell(19).getStringCellValue())
+                    .isEqualTo("Perdida: cliente ausente");
+
+            Row slot = workbook.getSheet("Agenda").getRow(4);
+            assertThat(slot.getCell(3).getNumericCellValue()).isZero();
+            assertThat(slot.getCell(11).getNumericCellValue()).isEqualTo(1);
+            assertThat(workbook.getSheet("Ações pendentes").getRow(4).getCell(0).getStringCellValue()).isEmpty();
         }
     }
 

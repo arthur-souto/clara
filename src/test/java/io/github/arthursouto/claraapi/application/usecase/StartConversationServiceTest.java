@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
@@ -70,6 +71,11 @@ class StartConversationServiceTest {
         @Override
         public Optional<Installation> findByNumber(ChatId chatId, long number) {
             return Optional.empty();
+        }
+
+        @Override
+        public void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when) {
+            throw new AssertionError("Starting a conversation does not reschedule");
         }
 
         @Override

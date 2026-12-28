@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.application.port.out.CustomerSpreadsheet;
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
@@ -53,7 +54,7 @@ class CustomerAdministrationServiceTest {
 
     @Test
     void refusesWhoIsNotAnAdministrator() {
-        assertThatThrownBy(() -> service.list(OTHER)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.list(OTHER, "", false, false, new PageQuery(0, 50))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.delete(OTHER, 1)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.export(OTHER)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.importFile(OTHER, new byte[0])).isInstanceOf(ForbiddenException.class);

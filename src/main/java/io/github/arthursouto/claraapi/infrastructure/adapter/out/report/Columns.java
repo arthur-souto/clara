@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
 import io.github.arthursouto.claraapi.domain.model.ReportEntry;
 
@@ -31,8 +32,30 @@ final class Columns {
     private static final Column ANSWERED =
             new Column("Respondido em", 18, Kind.DATE_TIME, ReportEntry::answeredAt);
 
+    // The summary formulas point at columns by letter, so new ones go at the end.
+    private static final Column FROM =
+            new Column("Reagendado de (Nº)", 20, Kind.NUMBER, entry -> entry.tracking().rescheduledFrom());
+    private static final Column TO =
+            new Column("Reagendado para (Nº)", 22, Kind.NUMBER, entry -> entry.tracking().rescheduledTo());
+    private static final Column ASKED =
+            new Column("Confirmação enviada em", 25, Kind.DATE_TIME, entry -> entry.tracking().confirmationSentAt());
+    private static final Column REMINDED =
+            new Column("Lembrete enviado em", 23, Kind.DATE_TIME, entry -> entry.tracking().reminderSentAt());
+    private static final Column DISPATCH =
+            new Column("Despacho", 14, Kind.CENTERED, entry -> Labels.of(Dispatch.of(entry.outcome())));
+    private static final Column LINKED =
+            new Column("Canal vinculado", 18, Kind.CENTERED, entry -> Labels.yesNo(entry.tracking().chatLinked()));
+    private static final Column TEST =
+            new Column("Cliente de teste", 18, Kind.CENTERED, entry -> Labels.yesNo(entry.tracking().testCustomer()));
+    private static final Column COUNTED =
+            new Column("Conta nas taxas", 18, Kind.CENTERED, entry -> Labels.yesNo(!entry.replaced()));
+
+    private static final Column VISIT =
+            new Column("Visita", 30, Kind.TEXT, entry -> Labels.of(entry.tracking().visit()));
+
     static final List<Column> ALL = List.of(
-            NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED);
+            NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
+            FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT);
 
     private Columns() {
     }

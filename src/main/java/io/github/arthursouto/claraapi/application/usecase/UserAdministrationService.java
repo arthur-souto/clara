@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.in.ManageUsersUseCase;
 import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
 import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
@@ -69,9 +71,9 @@ public class UserAdministrationService implements ManageUsersUseCase {
     }
 
     @Override
-    public List<UserAccount> list(UUID actor) {
+    public PageResult<UserAccount> list(UUID actor, String text, boolean onlyTest, PageQuery page) {
         requireAdmin(actor);
-        return administration.list();
+        return administration.search(text == null ? "" : text.strip(), onlyTest, page);
     }
 
     @Override
@@ -219,9 +221,7 @@ public class UserAdministrationService implements ManageUsersUseCase {
     }
 
     private UserAccount account(UUID id) {
-        return administration.list().stream()
-                .filter(account -> account.id().equals(id))
-                .findFirst()
+        return administration.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 

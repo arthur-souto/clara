@@ -71,6 +71,15 @@ public class JpaInstallationRepository implements InstallationRepository {
     }
 
     @Override
+    public void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when) {
+        InstallationEntity replaced = installations.findByInviteCode(original.value()).orElseThrow();
+        installations.save(new InstallationEntity(
+                replaced.getCustomer(), code.value(), when.date(), ConversationColumns.of(when.shift()),
+                replaced.getId()));
+        MovementRecorder.record(installations, code.value(), Movement.REGISTERED);
+    }
+
+    @Override
     public void recordAnswer(InvitationCode code, CustomerAnswer answer) {
         installations.insertAnswer(
                 code.value(),

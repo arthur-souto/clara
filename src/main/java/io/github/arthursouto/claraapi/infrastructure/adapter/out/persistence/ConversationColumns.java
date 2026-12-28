@@ -64,6 +64,9 @@ final class ConversationColumns {
             case CANCELLED -> "CANCELAMENTO";
             case NOT_UNDERSTOOD -> "NAO_ENTENDIDO";
             case FORWARDED_TO_ATTENDANT -> "ENCAMINHADO_ATENDENTE";
+            case CONFIRMATION_SENT -> "CONFIRMACAO_ENVIADA";
+            case REMINDER_SENT -> "LEMBRETE_ENVIADO";
+            case NO_ANSWER_MARKED -> "SEM_RESPOSTA";
         };
     }
 

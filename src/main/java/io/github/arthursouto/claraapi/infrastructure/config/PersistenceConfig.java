@@ -1,5 +1,9 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.out.VisitLedger;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcVisitLedger;
+import io.github.arthursouto.claraapi.application.port.out.ConfirmationSchedule;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConfirmationSchedule;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcCustomerAdministration;
 import io.github.arthursouto.claraapi.application.port.out.UserAdministration;
@@ -53,6 +57,11 @@ public class PersistenceConfig {
     }
 
     @Bean
+    ConfirmationSchedule confirmationSchedule(JdbcClient jdbc) {
+        return new JdbcConfirmationSchedule(jdbc);
+    }
+
+    @Bean
     ActivitySource activitySource(JdbcClient jdbc) {
         return new JdbcActivitySource(jdbc);
     }
@@ -63,7 +72,7 @@ public class PersistenceConfig {
     }
 
     @Bean
-    ReportSource reportSource(JdbcClient jdbc) {
+    JdbcReportSource reportSource(JdbcClient jdbc) {
         return new JdbcReportSource(jdbc);
     }
 
@@ -80,5 +89,10 @@ public class PersistenceConfig {
     @Bean
     CustomerAdministration customerAdministration(JdbcClient jdbc) {
         return new JdbcCustomerAdministration(jdbc);
+    }
+
+    @Bean
+    VisitLedger visitLedger(JdbcClient jdbc) {
+        return new JdbcVisitLedger(jdbc);
     }
 }

@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
@@ -21,6 +22,7 @@ import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.domain.model.Installation;
 import io.github.arthursouto.claraapi.domain.model.InstallationStatus;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.MessageText;
 import io.github.arthursouto.claraapi.domain.model.Movement;
 import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
@@ -116,7 +118,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         Installation asked = installation.step() == ConversationStep.NOT_STARTED
                 ? installation.askConfirmation()
                 : installation;
-        if (asked.status() == InstallationStatus.PENDING) {
+        if (asked.status() == InstallationStatus.PENDING || asked.status() == InstallationStatus.NO_ANSWER) {
             installations.save(asked, Movement.SELECTED);
         }
         return ConversationMessages.question(asked, companyName);
@@ -198,6 +200,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         installations.save(installation.requestReschedule(), Movement.RESCHEDULED);
         installations.recordAnswer(
                 installation.code(), CustomerAnswer.rescheduled(installation.reschedule(), reason));
+        InvitationCode code = new InvitationCode(UUID.randomUUID().toString().replace("-", ""));
+        installations.scheduleAgain(installation.code(), code, installation.reschedule());
         return ConversationMessages.rescheduled(installation.reschedule());
     }
 

@@ -20,15 +20,19 @@ class ExportAppointmentsServiceTest {
     private final List<ReportEntry> written = new ArrayList<>();
 
     @Test
-    void keepsOnlyTheRequestedOutcome() {
+    void writesWhatTheSourceFindsForTheFilter() {
+        ReportFilter filter = new ReportFilter(null, null, AppointmentOutcome.PENDING);
         ExportAppointmentsService service = new ExportAppointmentsService(
-                (from, to) -> List.of(entry(1, AppointmentOutcome.CONFIRMED), entry(2, AppointmentOutcome.PENDING)),
-                (entries, filter) -> {
+                (asked, limit) -> {
+                    assertThat(asked).isEqualTo(filter);
+                    return List.of(entry(2, AppointmentOutcome.PENDING));
+                },
+                (entries, used) -> {
                     written.addAll(entries);
                     return new byte[0];
                 });
 
-        service.export(new ReportFilter(null, null, AppointmentOutcome.PENDING));
+        service.export(filter);
 
         assertThat(written).extracting(ReportEntry::number).containsExactly(2L);
     }
@@ -46,7 +50,7 @@ class ExportAppointmentsServiceTest {
         List<ReportEntry> tooMany = java.util.Collections.nCopies(
                 ExportAppointmentsService.MAX_ROWS + 1, entry(1, AppointmentOutcome.PENDING));
         ExportAppointmentsService service = new ExportAppointmentsService(
-                (from, to) -> tooMany, (entries, filter) -> new byte[0]);
+                (filter, limit) -> tooMany, (entries, filter) -> new byte[0]);
 
         assertThatThrownBy(() -> service.export(new ReportFilter(null, null, null)))
                 .isInstanceOf(BusinessRuleException.class);

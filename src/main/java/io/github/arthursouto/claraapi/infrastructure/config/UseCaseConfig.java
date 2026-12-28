@@ -1,5 +1,13 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.out.VisitLedger;
+import io.github.arthursouto.claraapi.application.usecase.VisitService;
+import io.github.arthursouto.claraapi.application.port.in.SearchAppointmentsUseCase;
+import io.github.arthursouto.claraapi.application.port.out.AppointmentSearchSource;
+import io.github.arthursouto.claraapi.application.usecase.SearchAppointmentsService;
+import io.github.arthursouto.claraapi.application.port.in.SendConfirmationsUseCase;
+import io.github.arthursouto.claraapi.application.port.out.ConfirmationSchedule;
+import io.github.arthursouto.claraapi.application.usecase.SendConfirmationsService;
 import io.github.arthursouto.claraapi.application.port.in.ManageCustomersUseCase;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.application.usecase.CustomerAdministrationService;
@@ -42,7 +50,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
-@EnableConfigurationProperties(ClaraProperties.class)
+@EnableConfigurationProperties({ClaraProperties.class, ConfirmationProperties.class})
 public class UseCaseConfig {
 
     @Bean
@@ -73,6 +81,31 @@ public class UseCaseConfig {
     }
 
     @Bean
+    VisitService visitService(VisitLedger ledger, UserRepository users, ClaraProperties properties) {
+        return new VisitService(ledger, users, Clock.system(properties.timeZone()));
+    }
+
+    @Bean
+    SearchAppointmentsUseCase searchAppointmentsUseCase(AppointmentSearchSource source) {
+        return new SearchAppointmentsService(source);
+    }
+
+    @Bean
+    SendConfirmationsUseCase sendConfirmationsUseCase(
+            ConfirmationSchedule schedule,
+            InstallationRepository installations,
+            TransactionRunner transaction,
+            MessageSender messageSender,
+            ConfirmationProperties confirmations,
+            ClaraProperties properties) {
+        var settings = new SendConfirmationsService.Settings(properties.companyName(),
+                confirmations.reminderAfter(), confirmations.noAnswerAfter(),
+                confirmations.from(), confirmations.until());
+        return new SendConfirmationsService(schedule, installations, transaction, messageSender, settings,
+                Clock.system(properties.timeZone()));
+    }
+
+    @Bean
     RegisterInstallationUseCase registerInstallationUseCase(
             InstallationRegistry registry, TransactionRunner transaction, ClaraProperties properties) {
         return new RegisterInstallationService(registry, transaction, Clock.system(properties.timeZone()));
@@ -88,7 +121,6 @@ public class UseCaseConfig {
         return new ListActivitiesService(source);
     }
 
-    /** One service for both ports, so the screen and the spreadsheet show the same appointments. */
     @Bean
     ExportAppointmentsService appointmentsService(ReportSource source, ClaraProperties properties) {
         ReportWriter writer = new ExcelReportWriter(properties.companyName(), Clock.system(properties.timeZone()));

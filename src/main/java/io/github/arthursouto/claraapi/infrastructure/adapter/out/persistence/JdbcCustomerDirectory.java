@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import java.util.Map;
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.CustomerDirectory;
 import io.github.arthursouto.claraapi.domain.model.CustomerSuggestion;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -17,20 +20,21 @@ public class JdbcCustomerDirectory implements CustomerDirectory {
     }
 
     @Override
-    public List<CustomerSuggestion> findByName(String text, int limit) {
+    public PageResult<CustomerSuggestion> findByName(String text, PageQuery page) {
         // strpos takes the text literally, so % and _ are not wildcards.
-        return jdbc.sql("""
-                        select nome, telefone, endereco from cliente
-                         where strpos(translate(lower(nome), :accented, :plain),
-                                      translate(lower(:text), :accented, :plain)) > 0
-                         order by nome, id
-                         limit :limit""")
-                .param("accented", ACCENTED)
-                .param("plain", PLAIN)
-                .param("text", text)
-                .param("limit", limit)
+        String where = """
+                 from cliente
+                where strpos(translate(lower(nome), :accented, :plain),
+                             translate(lower(:text), :accented, :plain)) > 0""";
+        Map<String, Object> params = Map.of("accented", ACCENTED, "plain", PLAIN, "text", text,
+                "size", page.size(), "offset", page.offset());
+        long total = jdbc.sql("select count(*)" + where).params(params).query(Long.class).single();
+        List<CustomerSuggestion> items = jdbc
+                .sql("select nome, telefone, endereco" + where + " order by nome, id limit :size offset :offset")
+                .params(params)
                 .query((row, number) -> new CustomerSuggestion(
                         row.getString("nome"), row.getString("telefone"), row.getString("endereco")))
                 .list();
+        return PageResult.of(items, total, page);
     }
 }

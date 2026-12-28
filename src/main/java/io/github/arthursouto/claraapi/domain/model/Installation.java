@@ -47,6 +47,19 @@ public record Installation(
         return moveTo(status, ConversationStep.AWAITING_CONFIRMATION);
     }
 
+    /** Asked or about to be asked, and nothing was answered yet. */
+    public boolean awaitingAnswer() {
+        return status == InstallationStatus.PENDING && (step == ConversationStep.NOT_STARTED
+                || step == ConversationStep.AWAITING_CONFIRMATION
+                || step == ConversationStep.AWAITING_CONFIRMATION_RETRY);
+    }
+
+    /** The conversation stays open: a late answer still counts. */
+    public Installation markUnanswered() {
+        requireAwaitingConfirmation();
+        return moveTo(InstallationStatus.NO_ANSWER, step);
+    }
+
     public Installation confirm() {
         requireAwaitingConfirmation();
         return moveTo(InstallationStatus.CONFIRMED, ConversationStep.FINISHED);

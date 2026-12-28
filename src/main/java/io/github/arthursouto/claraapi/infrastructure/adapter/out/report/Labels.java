@@ -1,8 +1,10 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.AppointmentOutcome;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
 import io.github.arthursouto.claraapi.domain.model.Shift;
+import io.github.arthursouto.claraapi.domain.model.VisitResult;
 
 final class Labels {
 
@@ -10,6 +12,34 @@ final class Labels {
     static final String AFTERNOON = "Tarde";
 
     private Labels() {
+    }
+
+    static final String YES = "Sim";
+    static final String NO = "Não";
+
+    static String yesNo(boolean value) {
+        return value ? YES : NO;
+    }
+
+    static String of(Dispatch dispatch) {
+        return switch (dispatch) {
+            case GO -> "Pode ir";
+            case CALL -> "Ligar antes";
+            case STAY -> "Não vá";
+        };
+    }
+
+    static String of(VisitResult result) {
+        if (result == null) {
+            return null;
+        }
+        return switch (result) {
+            case DONE -> "Realizada";
+            case CUSTOMER_ABSENT -> "Perdida: cliente ausente";
+            case SITE_NOT_READY -> "Perdida: local sem condições";
+            case WRONG_ADDRESS -> "Perdida: endereço errado";
+            case OTHER -> "Perdida: outro motivo";
+        };
     }
 
     static String of(Shift shift) {

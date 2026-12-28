@@ -31,6 +31,11 @@ management:
         enabled: false
 
 clara:
+  # O bot escreve sozinho na véspera e no dia. Desligado por padrão: envia mensagens a clientes reais.
+  confirmations:
+    enabled: ${CLARA_CONFIRMATIONS_ENABLED:false}
+    reminder-after: ${CLARA_REMINDER_AFTER:30m}
+    no-answer-after: ${CLARA_NO_ANSWER_AFTER:30m}
   # Cloudflare R2, for the profile photos.
   storage:
     endpoint: ${CLARA_R2_ENDPOINT:}

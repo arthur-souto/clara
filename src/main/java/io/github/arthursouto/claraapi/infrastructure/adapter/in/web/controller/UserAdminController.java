@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.in.ManageUsersUseCase;
 import io.github.arthursouto.claraapi.domain.exceptions.ImportRejectedException;
 import io.github.arthursouto.claraapi.domain.model.ImportResult;
@@ -21,11 +23,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import java.io.IOException;
-import java.util.List;
 import java.util.UUID;
 
 /** User management. The use case refuses whoever is not an administrator. */
@@ -43,8 +45,15 @@ public class UserAdminController {
     }
 
     @GetMapping("/users")
-    public ResponseEntity<List<UserAccount>> list(@AuthenticationPrincipal AuthenticatedUser actor) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(users.list(actor.id()));
+    public ResponseEntity<PageResult<UserAccount>> list(
+            @AuthenticationPrincipal AuthenticatedUser actor,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "false") boolean onlyTest,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(users.list(actor.id(), q, onlyTest, new PageQuery(page, size)));
     }
 
     @PostMapping("/users")

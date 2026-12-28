@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.application.port.out;
 
+import java.util.Optional;
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.domain.model.UserAccount;
 import io.github.arthursouto.claraapi.domain.model.UserData;
 import java.util.List;
@@ -7,7 +10,12 @@ import java.util.UUID;
 
 public interface UserAdministration {
 
+    /** Every account, for the spreadsheet. */
     List<UserAccount> list();
+
+    PageResult<UserAccount> search(String text, boolean onlyTest, PageQuery page);
+
+    Optional<UserAccount> findById(UUID id);
 
     /** Blocks other changes to administrators until the transaction ends. */
     void lockAdministrators();

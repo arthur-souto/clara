@@ -7,6 +7,7 @@ import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
 import io.github.arthursouto.claraapi.domain.model.Installation;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.Movement;
+import io.github.arthursouto.claraapi.domain.model.Reschedule;
 
 import java.util.Optional;
 
@@ -25,6 +26,12 @@ public interface InstallationRepository {
 
     /** An installation of this chat by its number, locked until the transaction ends. */
     Optional<Installation> findByNumber(ChatId chatId, long number);
+
+    /**
+     * Registers, for the same customer, the installation that replaces a rescheduled one. It starts unanswered,
+     * so it shows on the new date and is confirmed like any other.
+     */
+    void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when);
 
     void recordAnswer(InvitationCode code, CustomerAnswer answer);
 }

@@ -42,6 +42,7 @@ class ReplyToMessageServiceTest {
             new InvitationCode("abc"), "Ana", LocalDate.of(2026, 12, 29), Shift.MORNING, CHAT,
             InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION);
     private final List<CustomerAnswer> answers = new ArrayList<>();
+    private final List<Reschedule> scheduledAgain = new ArrayList<>();
     private final List<String> sent = new ArrayList<>();
     private final List<Movement> movements = new ArrayList<>();
     private final InstallationRepository repository = new InstallationRepository() {
@@ -72,6 +73,12 @@ class ReplyToMessageServiceTest {
         @Override
         public Optional<Installation> findByNumber(ChatId chatId, long number) {
             return number == 7 && stored.chatId().equals(chatId) ? Optional.of(stored) : Optional.empty();
+        }
+
+        @Override
+        public void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when) {
+            assertThat(code).isNotEqualTo(original);
+            scheduledAgain.add(when);
         }
 
         @Override
@@ -145,6 +152,7 @@ class ReplyToMessageServiceTest {
         assertThat(stored.status()).isEqualTo(InstallationStatus.RESCHEDULE_REQUESTED);
         assertThat(answers).containsExactly(CustomerAnswer.rescheduled(
                 new Reschedule(LocalDate.of(2027, 1, 5), Shift.AFTERNOON), new MessageText("Vou viajar")));
+        assertThat(scheduledAgain).containsExactly(new Reschedule(LocalDate.of(2027, 1, 5), Shift.AFTERNOON));
         assertThat(movements).containsExactly(
                 Movement.RESCHEDULE_REQUESTED, Movement.DAY_CHOSEN, Movement.SHIFT_CHOSEN, Movement.RESCHEDULED);
         assertThat(sent.getLast()).startsWith("Anotado: 05/01, no turno da tarde.");

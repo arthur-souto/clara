@@ -51,6 +51,9 @@ public class InstallationEntity {
     @Column(name = "novo_turno")
     private String newShift;
 
+    @Column(name = "reagendada_de")
+    private Long rescheduledFrom;
+
     @Column(name = "interagida_em")
     private Instant interactedAt;
 
@@ -59,5 +62,11 @@ public class InstallationEntity {
         this.inviteCode = inviteCode;
         this.date = date;
         this.shift = shift;
+    }
+
+    public InstallationEntity(
+            CustomerEntity customer, String inviteCode, LocalDate date, String shift, Long rescheduledFrom) {
+        this(customer, inviteCode, date, shift);
+        this.rescheduledFrom = rescheduledFrom;
     }
 }
