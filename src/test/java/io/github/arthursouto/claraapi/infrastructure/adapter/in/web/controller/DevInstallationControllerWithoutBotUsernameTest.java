@@ -34,6 +34,11 @@ class DevInstallationControllerWithoutBotUsernameTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+
+    private io.github.arthursouto.claraapi.application.port.in.FindInvitationUseCase findInvitation;
+
+
+    @MockitoBean
     private RegisterInstallationUseCase registerInstallation;
 
     @Test

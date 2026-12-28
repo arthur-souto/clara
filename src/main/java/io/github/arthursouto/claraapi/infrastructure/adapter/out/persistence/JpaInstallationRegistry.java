@@ -22,7 +22,7 @@ public class JpaInstallationRegistry implements InstallationRegistry {
 
     @Override
     public void register(NewInstallation installation, InvitationCode code) {
-        customers.insertIfAbsent(installation.customerName(), installation.phone(), installation.address());
+        customers.insertOrUpdate(installation.customerName(), installation.phone(), installation.address());
         CustomerEntity customer = customers.findByPhone(installation.phone()).orElseThrow();
         installations.save(new InstallationEntity(
                 customer, code.value(), installation.date(), toColumn(installation.shift())));

@@ -46,6 +46,12 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private static final String REPEAT =
             "Não entendi. Responda com o número de uma das opções:\n\n" + ConversationMessages.OPTIONS;
 
+    private static final String RESCHEDULE_OR_CANCEL = """
+            Entendi. Você quer outro dia ou não quer mais a instalação?
+
+            2. Quero reagendar
+            3. Não quero mais a instalação""";
+
     private final InstallationRepository installations;
     private final TransactionRunner transaction;
     private final MessageSender messageSender;
@@ -136,7 +142,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                     : reschedule(installation, text);
             default -> ConfirmationOption.from(text)
                     .map(option -> choose(installation, option))
-                    .orElseGet(() -> repeatOrForward(installation, REPEAT));
+                    .orElseGet(() -> repeatOrForward(
+                            installation, ConfirmationOption.isBareNo(text) ? RESCHEDULE_OR_CANCEL : REPEAT));
         };
     }
 
@@ -148,7 +155,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
 
     // An option number is not a reason.
     private static boolean isOptionNumber(MessageText text) {
-        return ConfirmationOption.from(text).isPresent();
+        return text.value().strip().matches("[123]");
     }
 
     private String choose(Installation installation, ConfirmationOption option) {

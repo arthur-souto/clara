@@ -81,7 +81,8 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | `/start CODIGO` válido | vincula o chat ao cliente e envia a confirmação |
 | `/start CODIGO` desconhecido | avisa que não encontrou o convite |
 | `/start CODIGO` já usado por outro chat, ou de outro cliente num chat já vinculado | avisa que o convite não pode ser usado ali e registra `Invitation refused` |
-| `1`, com a confirmação pendente | marca como confirmada |
+| `1` ou `sim`, com a confirmação pendente | marca como confirmada |
+| `não`, com a confirmação pendente | pergunta se quer reagendar (`2`) ou cancelar (`3`); conta como não entendido |
 | `2`, com a confirmação pendente | pergunta o dia, o turno e o motivo, e registra o pedido de reagendamento |
 | data ou turno não entendido no reagendamento | explica (data passada, além de 90 dias ou não entendida) e pergunta de novo uma vez; depois marca como em atendimento |
 | `3`, com a confirmação pendente | pergunta o motivo e, na resposta, registra o pedido de cancelamento |
@@ -187,7 +188,19 @@ O endpoint **ainda não tem autenticação** e a planilha tem nome, telefone e e
 
 A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`) e é gerada uma por vez, para não faltar memória.
 
+## API do front end
+
+| Rota | Devolve |
+|---|---|
+| `GET /api/features` | `devEndpoints`: se o cadastro de teste está disponível |
+| `GET /api/appointments` | os agendamentos do relatório em JSON, com os mesmos filtros |
+| `GET /api/activities?limit=15` | as movimentações mais recentes (de 1 a 100) |
+
+Os dois últimos expõem dados de clientes e **ainda não têm autenticação**. O front fica em `web/`; com a API rodando, use `npm install && npm start` e abra `http://localhost:4200`.
+
 ## Cadastro de teste
+
+`GET /dev/installations/{numero}/invite` devolve de novo o link de um agendamento, também só no perfil `dev`.
 
 `POST /dev/installations` cadastra um cliente e uma instalação e devolve o convite. Ele não envia mensagem: isso acontece quando o cliente abre o link. O endpoint só existe com o perfil `dev` (`clara.dev-endpoints.enabled`); sem o perfil, responde 404.
 
@@ -209,7 +222,7 @@ curl -X POST 'localhost:8080/dev/installations?asUrl=true' -H 'Content-Type: app
 | `date` | obrigatória, no formato `AAAA-MM-DD` |
 | `shift` | `MORNING` ou `AFTERNOON` |
 
-Campos inválidos retornam `400`. `asUrl=true` sem `TELEGRAM_BOT_USERNAME` retorna `422` e não cadastra nada. Se o telefone já existir, o cliente é reaproveitado e o nome e o endereço novos são ignorados.
+Campos inválidos retornam `400`. `asUrl=true` sem `TELEGRAM_BOT_USERNAME` retorna `422` e não cadastra nada. Uma data anterior a hoje retorna `422`. Se o telefone já existir, o cliente é reaproveitado e o nome e o endereço passam a ser os do cadastro mais recente, inclusive nas instalações anteriores dele.
 
 O endpoint não tem autenticação: com um túnel aberto, quem souber a URL consegue cadastrar. Não use o perfil `dev` em um servidor público.
 

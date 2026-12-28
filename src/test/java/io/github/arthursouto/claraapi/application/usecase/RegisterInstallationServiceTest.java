@@ -1,17 +1,22 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
+import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.NewInstallation;
 import io.github.arthursouto.claraapi.domain.model.Shift;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RegisterInstallationServiceTest {
 
@@ -23,7 +28,8 @@ class RegisterInstallationServiceTest {
         }
     };
     private final RegisterInstallationService service = new RegisterInstallationService(
-            (installation, code) -> registered.add(code), transaction);
+            (installation, code) -> registered.add(code), transaction,
+            Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC));
     private final NewInstallation installation = new NewInstallation(
             "Ana", "+5500000000000", "Rua de Teste, 1", LocalDate.of(2026, 12, 29), Shift.MORNING);
 
@@ -34,5 +40,14 @@ class RegisterInstallationServiceTest {
 
         assertThat(first).isNotEqualTo(second);
         assertThat(registered).containsExactly(first, second);
+    }
+
+    @Test
+    void refusesADateThatHasPassed() {
+        NewInstallation yesterday = new NewInstallation(
+                "Ana", "+5500000000000", "Rua de Teste, 1", LocalDate.of(2026, 12, 28), Shift.MORNING);
+
+        assertThatThrownBy(() -> service.register(yesterday)).isInstanceOf(BusinessRuleException.class);
+        assertThat(registered).isEmpty();
     }
 }

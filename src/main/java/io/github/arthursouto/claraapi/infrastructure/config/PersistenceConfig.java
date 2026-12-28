@@ -13,6 +13,10 @@ import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.Jpa
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.SpringTransactionRunner;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.repository.CustomerJpaRepository;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.repository.InstallationJpaRepository;
+import io.github.arthursouto.claraapi.application.port.out.ActivitySource;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcActivitySource;
+import io.github.arthursouto.claraapi.application.port.out.InvitationSource;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcInvitationSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,6 +44,16 @@ public class PersistenceConfig {
     @Bean
     ProcessedMessages processedMessages(JdbcClient jdbc) {
         return new JdbcProcessedMessages(jdbc);
+    }
+
+    @Bean
+    ActivitySource activitySource(JdbcClient jdbc) {
+        return new JdbcActivitySource(jdbc);
+    }
+
+    @Bean
+    InvitationSource invitationSource(JdbcClient jdbc) {
+        return new JdbcInvitationSource(jdbc);
     }
 
     @Bean

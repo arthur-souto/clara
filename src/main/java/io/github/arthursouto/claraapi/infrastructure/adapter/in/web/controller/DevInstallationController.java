@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.claraapi.application.port.in.FindInvitationUseCase;
 import io.github.arthursouto.claraapi.application.port.in.RegisterInstallationUseCase;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -10,6 +11,8 @@ import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
 import jakarta.validation.Valid;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,10 +25,15 @@ public class DevInstallationController {
 
     private final RegisterInstallationUseCase registerInstallation;
 
+    private final FindInvitationUseCase findInvitation;
+
     private final String botUsername;
 
     public DevInstallationController(
-            RegisterInstallationUseCase registerInstallation, TelegramProperties properties) {
+            RegisterInstallationUseCase registerInstallation,
+            FindInvitationUseCase findInvitation,
+            TelegramProperties properties) {
+        this.findInvitation = findInvitation;
         this.registerInstallation = registerInstallation;
         this.botUsername = properties.botUsername();
     }
@@ -35,13 +43,30 @@ public class DevInstallationController {
     public RegisterInstallationResponse register(
             @Valid @RequestBody RegisterInstallationRequest request,
             @RequestParam(defaultValue = "false") boolean asUrl) {
-        if (asUrl && (botUsername == null || botUsername.isBlank())) {
-            throw new BusinessRuleException("TELEGRAM_BOT_USERNAME must be set to return the url");
+        if (asUrl) {
+            requireBotUsername();
         }
         InvitationCode code = registerInstallation.register(new NewInstallation(
                 request.customerName(), request.phone(), request.address(), request.date(), request.shift()));
         return asUrl
-                ? new RegisterInstallationResponse(null, "https://t.me/" + botUsername + "?start=" + code.value())
+                ? new RegisterInstallationResponse(null, url(code))
                 : new RegisterInstallationResponse(code.value(), null);
+    }
+
+    /** Gets the invitation link again, for when it was not copied at registration. */
+    @GetMapping("/dev/installations/{number}/invite")
+    public RegisterInstallationResponse invite(@PathVariable long number) {
+        requireBotUsername();
+        return new RegisterInstallationResponse(null, url(findInvitation.find(number)));
+    }
+
+    private void requireBotUsername() {
+        if (botUsername == null || botUsername.isBlank()) {
+            throw new BusinessRuleException("TELEGRAM_BOT_USERNAME must be set to return the url");
+        }
+    }
+
+    private String url(InvitationCode code) {
+        return "https://t.me/" + botUsername + "?start=" + code.value();
     }
 }

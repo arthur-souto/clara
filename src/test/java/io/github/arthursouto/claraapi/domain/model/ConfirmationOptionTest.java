@@ -9,14 +9,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ConfirmationOptionTest {
 
     @ParameterizedTest
-    @CsvSource({"1, CONFIRM", "2, RESCHEDULE", "' 3 ', CANCEL"})
+    @CsvSource({"1, CONFIRM", "2, RESCHEDULE", "' 3 ', CANCEL", "sim, CONFIRM", "' Sim! ', CONFIRM"})
     void readsTheOptionNumber(String text, ConfirmationOption expected) {
         assertThat(ConfirmationOption.from(new MessageText(text))).contains(expected);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"4", "12", "sim"})
+    @ValueSource(strings = {"4", "12", "não", "sim, mas outro dia"})
     void doesNotUnderstandOtherTexts(String text) {
         assertThat(ConfirmationOption.from(new MessageText(text))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"não", "Nao.", " NÃO "})
+    void recognisesABareNo(String text) {
+        assertThat(ConfirmationOption.isBareNo(new MessageText(text))).isTrue();
     }
 }

@@ -42,6 +42,11 @@ class DevInstallationControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+
+    private io.github.arthursouto.claraapi.application.port.in.FindInvitationUseCase findInvitation;
+
+
+    @MockitoBean
     private RegisterInstallationUseCase registerInstallation;
 
     @Test
@@ -73,5 +78,16 @@ class DevInstallationControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(registerInstallation);
+    }
+
+    @Test
+    void returnsTheInvitationLinkAgain() throws Exception {
+        org.mockito.Mockito.when(findInvitation.find(7))
+                .thenReturn(new io.github.arthursouto.claraapi.domain.model.InvitationCode("abc"));
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/dev/installations/7/invite"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.url").value(org.hamcrest.Matchers.endsWith("?start=abc")));
     }
 }

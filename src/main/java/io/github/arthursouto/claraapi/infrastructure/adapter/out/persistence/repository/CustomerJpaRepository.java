@@ -23,8 +23,8 @@ public interface CustomerJpaRepository extends JpaRepository<CustomerEntity, Lon
     @Modifying
     @Query(value = """
             insert into cliente (nome, telefone, endereco) values (:name, :phone, :address)
-            on conflict (telefone) do nothing""", nativeQuery = true)
-    void insertIfAbsent(@Param("name") String name, @Param("phone") String phone, @Param("address") String address);
+            on conflict (telefone) do update set nome = excluded.nome, endereco = excluded.endereco""", nativeQuery = true)
+    void insertOrUpdate(@Param("name") String name, @Param("phone") String phone, @Param("address") String address);
 
     @Query("select c from CustomerEntity c where c.phone = :phone")
     Optional<CustomerEntity> findByPhone(@Param("phone") String phone);
