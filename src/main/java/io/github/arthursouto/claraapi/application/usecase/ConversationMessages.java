@@ -40,6 +40,15 @@ final class ConversationMessages {
 
             1. Manhã
             2. Tarde""";
+    static final String ASK_LOCATION = """
+            Para o técnico chegar sem erro, envie sua localização (no clipe, escolha "Localização") \
+            ou escreva um ponto de referência. Se preferir não informar, responda "pular".""";
+
+    static final String ASK_LANDMARK =
+            "Localização recebida. Quer deixar um ponto de referência? Escreva, ou responda \"pular\".";
+
+    static final String PLACE_DONE = "Tudo certo. Até a visita!";
+
     static final String RESCHEDULE_REASON = "Pode me contar o motivo do reagendamento?";
 
     /** Keeps the list well below the size limit of a Telegram message. */
@@ -69,6 +78,8 @@ final class ConversationMessages {
             case AWAITING_DAY, AWAITING_DAY_RETRY -> NEW_DAY;
             case AWAITING_SHIFT, AWAITING_SHIFT_RETRY -> NEW_SHIFT;
             case AWAITING_RESCHEDULE_REASON -> RESCHEDULE_REASON;
+            case AWAITING_LOCATION -> ASK_LOCATION;
+            case AWAITING_LANDMARK -> ASK_LANDMARK;
             case FINISHED -> ALREADY_ANSWERED;
         };
     }

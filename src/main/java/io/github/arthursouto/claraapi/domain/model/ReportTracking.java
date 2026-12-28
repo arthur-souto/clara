@@ -13,7 +13,8 @@ public record ReportTracking(
         Instant reminderSentAt,
         boolean chatLinked,
         boolean testCustomer,
-        VisitResult visit) {
+        VisitResult visit,
+        Place place) {
 
-    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null);
+    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null, null);
 }

@@ -36,6 +36,8 @@ final class ConversationColumns {
             case AWAITING_SHIFT_RETRY -> "AGUARDANDO_TURNO_NOVAMENTE";
             case AWAITING_RESCHEDULE_REASON -> "AGUARDANDO_MOTIVO_REAGENDAR";
             case AWAITING_REASON -> "AGUARDANDO_MOTIVO";
+            case AWAITING_LOCATION -> "AGUARDANDO_LOCALIZACAO";
+            case AWAITING_LANDMARK -> "AGUARDANDO_REFERENCIA";
             case FINISHED -> "FINALIZADA";
         };
     }
@@ -67,6 +69,9 @@ final class ConversationColumns {
             case CONFIRMATION_SENT -> "CONFIRMACAO_ENVIADA";
             case REMINDER_SENT -> "LEMBRETE_ENVIADO";
             case NO_ANSWER_MARKED -> "SEM_RESPOSTA";
+            case LOCATION_RECEIVED -> "LOCALIZACAO_RECEBIDA";
+            case LANDMARK_RECEIVED -> "REFERENCIA_RECEBIDA";
+            case LOCATION_SKIPPED -> "LOCALIZACAO_DISPENSADA";
         };
     }
 

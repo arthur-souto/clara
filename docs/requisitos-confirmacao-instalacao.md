@@ -101,6 +101,12 @@ Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem 
 - O administrador informa o custo médio de uma visita.
 - O painel mostra por período as visitas evitadas, as perdidas, a taxa de perda e os valores em reais. A economia é apresentada como estimativa.
 
+### RF11: Saber onde o cliente está (+)
+
+- Depois de confirmar, o bot pede a localização ou um ponto de referência; o cliente pode pular.
+- O operador vê a referência e o mapa no despacho.
+- A informação vale para as próximas visitas e é apagada quando o endereço muda.
+
 ## Casos de conversa
 
 Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos. Na implementação atual, o cliente escolhe a opção pelo número (`1`, `2` ou `3`), não por frases como as abaixo.

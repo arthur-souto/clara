@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.Place;
 import java.time.Instant;
 import io.github.arthursouto.claraapi.domain.model.ReportFilter;
 import io.github.arthursouto.claraapi.domain.model.ReportTracking;
@@ -41,7 +42,8 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                    i.reagendada_de,
                    (select n.id from instalacao n where n.reagendada_de = i.id) as reagendada_para,
                    i.confirmacao_enviada_em, i.lembrete_enviado_em,
-                   c.chat_id is not null as vinculado, c.teste, i.visita_resultado
+                   c.chat_id is not null as vinculado, c.teste, i.visita_resultado,
+                   c.latitude, c.longitude, c.ponto_referencia
               from instalacao i
               join cliente c on c.id = i.cliente_id
               left join lateral (select * from resposta
@@ -172,7 +174,15 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                         instant(row, "lembrete_enviado_em"),
                         row.getBoolean("vinculado"),
                         row.getBoolean("teste"),
-                        JdbcVisitLedger.result(row.getString("visita_resultado"))));
+                        JdbcVisitLedger.result(row.getString("visita_resultado")),
+                        place(row)));
+    }
+
+    private static Place place(ResultSet row) throws SQLException {
+        Double latitude = row.getObject("latitude", Double.class);
+        Double longitude = row.getObject("longitude", Double.class);
+        String landmark = row.getString("ponto_referencia");
+        return latitude == null && landmark == null ? null : new Place(latitude, longitude, landmark);
     }
 
     private static Instant instant(ResultSet row, String column) throws SQLException {

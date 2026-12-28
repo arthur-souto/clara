@@ -36,8 +36,8 @@ public class PersistenceConfig {
 
     @Bean
     InstallationRepository installationRepository(
-            InstallationJpaRepository installations, CustomerJpaRepository customers) {
-        return new JpaInstallationRepository(installations, customers);
+            InstallationJpaRepository installations, CustomerJpaRepository customers, JdbcClient jdbc) {
+        return new JpaInstallationRepository(installations, customers, jdbc);
     }
 
     @Bean

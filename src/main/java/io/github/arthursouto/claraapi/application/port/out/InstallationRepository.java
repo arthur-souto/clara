@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.port.out;
 
+import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
 import java.util.List;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
@@ -32,6 +33,13 @@ public interface InstallationRepository {
      * so it shows on the new date and is confirmed like any other.
      */
     void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when);
+
+    /** Whether the customer already said where they are, so it is not asked again. */
+    boolean knowsPlace(InvitationCode code);
+
+    void saveLocation(InvitationCode code, Location location);
+
+    void saveLandmark(InvitationCode code, String landmark);
 
     void recordAnswer(InvitationCode code, CustomerAnswer answer);
 }

@@ -114,6 +114,27 @@ public record Installation(
         return moveTo(InstallationStatus.RESCHEDULE_REQUESTED, ConversationStep.FINISHED);
     }
 
+    /** A confirmed visit goes on only to learn where exactly it is. */
+    public Installation askLocation() {
+        require(status == InstallationStatus.CONFIRMED && step == ConversationStep.FINISHED,
+                "Only a confirmed installation is asked for its location");
+        return moveTo(status, ConversationStep.AWAITING_LOCATION);
+    }
+
+    public boolean awaitingPlace() {
+        return step == ConversationStep.AWAITING_LOCATION || step == ConversationStep.AWAITING_LANDMARK;
+    }
+
+    public Installation askLandmark() {
+        require(awaitingPlace(), "Conversation is not awaiting the location");
+        return moveTo(status, ConversationStep.AWAITING_LANDMARK);
+    }
+
+    public Installation finishPlace() {
+        require(awaitingPlace(), "Conversation is not awaiting the location");
+        return moveTo(status, ConversationStep.FINISHED);
+    }
+
     /** Asks the same question once more and then hands the conversation to an attendant. */
     public Installation misunderstood() {
         return switch (step) {

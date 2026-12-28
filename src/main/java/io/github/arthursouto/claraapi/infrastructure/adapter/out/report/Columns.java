@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.Place;
 import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
 import io.github.arthursouto.claraapi.domain.model.ReportEntry;
@@ -53,9 +54,20 @@ final class Columns {
     private static final Column VISIT =
             new Column("Visita", 30, Kind.TEXT, entry -> Labels.of(entry.tracking().visit()));
 
+    private static final Column LANDMARK = new Column("Ponto de referência", 36, Kind.LONG_TEXT,
+            entry -> entry.tracking().place() == null ? null : entry.tracking().place().landmark());
+    private static final Column MAP =
+            new Column("Localização (mapa)", 52, Kind.TEXT, entry -> map(entry.tracking().place()));
+
+    private static String map(Place place) {
+        return place == null || place.latitude() == null ? null
+                : "https://www.google.com/maps?q=" + place.latitude() + "," + place.longitude();
+    }
+
     static final List<Column> ALL = List.of(
             NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
-            FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT);
+            FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT,
+            LANDMARK, MAP);
 
     private Columns() {
     }

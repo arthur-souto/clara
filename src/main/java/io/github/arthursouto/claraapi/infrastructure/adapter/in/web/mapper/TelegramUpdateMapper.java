@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.mapper;
 
+import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -20,7 +21,16 @@ public final class TelegramUpdateMapper {
 
     public static Optional<IncomingMessage> toIncomingMessage(TelegramUpdateRequest update) {
         TelegramMessageDto message = update.message();
-        if (update.updateId() == null || message == null || message.chat() == null || message.text() == null) {
+        if (update.updateId() == null || message == null || message.chat() == null) {
+            return Optional.empty();
+        }
+        var location = message.location();
+        if (location != null && location.latitude() != null && location.longitude() != null) {
+            return Optional.of(new IncomingMessage(
+                    update.updateId(), new ChatId(message.chat().id()), new MessageText("(localização)"),
+                    new Location(location.latitude(), location.longitude())));
+        }
+        if (message.text() == null) {
             return Optional.empty();
         }
         return Optional.of(new IncomingMessage(

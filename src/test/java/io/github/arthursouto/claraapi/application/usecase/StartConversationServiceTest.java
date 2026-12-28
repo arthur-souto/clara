@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
@@ -71,6 +72,21 @@ class StartConversationServiceTest {
         @Override
         public Optional<Installation> findByNumber(ChatId chatId, long number) {
             return Optional.empty();
+        }
+
+        @Override
+        public boolean knowsPlace(InvitationCode code) {
+            return true;
+        }
+
+        @Override
+        public void saveLocation(InvitationCode code, Location location) {
+            
+        }
+
+        @Override
+        public void saveLandmark(InvitationCode code, String landmark) {
+            
         }
 
         @Override

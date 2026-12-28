@@ -13,7 +13,10 @@ export interface Appointment {
   newShift: Shift | null;
   reason: string | null;
   answeredAt: string | null;
-  tracking?: { rescheduledFrom: number | null; rescheduledTo: number | null; visit: VisitResult | null };
+  tracking?: { rescheduledFrom: number | null; rescheduledTo: number | null; visit: VisitResult | null;
+    /** Onde o cliente disse estar; pode vir só uma das partes. */
+    place: { latitude: number | null; longitude: number | null; landmark: string | null } | null;
+  };
 }
 
 export interface Activity {
@@ -55,6 +58,9 @@ export const MOVEMENT_LABELS = {
   CONFIRMATION_SENT: 'Confirmação enviada',
   REMINDER_SENT: 'Lembrete enviado',
   NO_ANSWER_MARKED: 'Marcado sem resposta',
+  LOCATION_RECEIVED: 'Enviou a localização',
+  LANDMARK_RECEIVED: 'Informou um ponto de referência',
+  LOCATION_SKIPPED: 'Não informou a localização',
 };
 
 export function formatDay(date: string, shift: Shift | null): string {

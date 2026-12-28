@@ -186,6 +186,10 @@ Depois do commit sai o log `Movement saved`, com o `installationId`. Os logs de 
 
 Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada `update_id`: no reenvio o bot manda o mesmo texto, sem mudar o estado. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
 
+## Localização do cliente
+
+Depois que o cliente confirma, o bot pede a localização ou um ponto de referência (`pular` encerra). A resposta fica no cadastro do cliente, então não é pedida de novo, e aparece no Despacho (com o link do mapa) e na planilha. Mudar o endereço apaga o que foi informado sobre o anterior.
+
 ## Economia
 
 Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de dias anteriores: realizada, ou perdida por cliente ausente, local sem condições, endereço errado ou outro motivo. Um administrador informa o custo médio de uma visita na tela **Economia**, que mostra por período:

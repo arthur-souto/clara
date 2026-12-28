@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.RequestedDay;
 import io.github.arthursouto.claraapi.domain.model.RequestedShift;
 import io.github.arthursouto.claraapi.domain.model.Shift;
@@ -41,6 +42,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private static final String PENDING_COMMAND = "/pendentes";
     private static final Pattern ANSWER_COMMAND = Pattern.compile("/responder_(\\d{1,18})");
     private static final String CONFIRMED = "Perfeito! Estamos nos deslocando.";
+    private static final Set<String> SKIP = Set.of("pular", "não", "nao");
+    private static final int LANDMARK_LIMIT = 200;
     private static final String CANCELLED = "Obrigado por avisar. Registramos o seu pedido de cancelamento.";
     private static final String FORWARDED = "Não consegui entender. Um atendente vai continuar a conversa.";
     private static final String PAST_DAY_FORWARDED =
@@ -84,6 +87,9 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     }
 
     private String answerTo(IncomingMessage message) {
+        if (message.location() != null) {
+            return locate(message.chatId(), message.location());
+        }
         String command = message.text().value().strip().toLowerCase(Locale.ROOT);
         if (ALL_COMMANDS.contains(command)) {
             return ConversationMessages.allAppointments(installations.findAllByChat(message.chatId()));
@@ -100,6 +106,34 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                         ? remind(installation)
                         : advance(installation, message.text()))
                 .orElse(MENU);
+    }
+
+    /** A location sent out of turn changes nothing: the pending question is asked again. */
+    private String locate(ChatId chatId, Location location) {
+        return installations.findActiveByChat(chatId)
+                .map(installation -> {
+                    if (!installation.awaitingPlace()) {
+                        return remind(installation);
+                    }
+                    installations.saveLocation(installation.code(), location);
+                    installations.save(installation.askLandmark(), Movement.LOCATION_RECEIVED);
+                    return ConversationMessages.ASK_LANDMARK;
+                })
+                .orElse(MENU);
+    }
+
+    private String describePlace(Installation installation, MessageText text) {
+        String answer = text.value().strip();
+        if (SKIP.contains(answer.toLowerCase(Locale.ROOT).replaceAll("[.!]+$", ""))) {
+            installations.save(installation.finishPlace(), Movement.LOCATION_SKIPPED);
+        } else if (isOptionNumber(text)) {
+            return ConversationMessages.question(installation, companyName);
+        } else {
+            installations.saveLandmark(installation.code(),
+                    answer.substring(0, Math.min(answer.length(), LANDMARK_LIMIT)));
+            installations.save(installation.finishPlace(), Movement.LANDMARK_RECEIVED);
+        }
+        return ConversationMessages.PLACE_DONE;
     }
 
     // A greeting is not an answer: it changes nothing and does not count as "not understood".
@@ -130,6 +164,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
             return "A data escolhida já passou. " + ConversationMessages.NEW_DAY;
         }
         return switch (installation.step()) {
+            case AWAITING_LOCATION, AWAITING_LANDMARK -> describePlace(installation, text);
             case AWAITING_REASON -> isOptionNumber(text)
                     ? repeatReasonQuestion(installation)
                     : cancel(installation, text);
@@ -163,9 +198,11 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private String choose(Installation installation, ConfirmationOption option) {
         return switch (option) {
             case CONFIRM -> {
-                installations.save(installation.confirm(), Movement.CONFIRMED);
+                Installation confirmed = installation.confirm();
+                boolean known = installations.knowsPlace(installation.code());
+                installations.save(known ? confirmed : confirmed.askLocation(), Movement.CONFIRMED);
                 installations.recordAnswer(installation.code(), CustomerAnswer.confirmed());
-                yield CONFIRMED;
+                yield known ? CONFIRMED : CONFIRMED + "\n\n" + ConversationMessages.ASK_LOCATION;
             }
             case RESCHEDULE -> {
                 installations.save(installation.askNewDay(), Movement.RESCHEDULE_REQUESTED);

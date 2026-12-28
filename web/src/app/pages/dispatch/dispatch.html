@@ -102,7 +102,17 @@
                       {{ item.customerName }}
                       <a class="sub" [href]="'tel:' + item.phone">{{ item.phone }}</a>
                     </td>
-                    <td>{{ item.address }}</td>
+                    <td>
+                      {{ item.address }}
+                      @if (item.tracking?.place; as place) {
+                        @if (place.landmark) {
+                          <span class="sub">Referência: {{ place.landmark }}</span>
+                        }
+                        @if (place.latitude !== null) {
+                          <a class="sub" target="_blank" rel="noopener noreferrer" [href]="'https://www.google.com/maps?q=' + place.latitude + ',' + place.longitude">Abrir no mapa</a>
+                        }
+                      }
+                    </td>
                     <td>
                       <span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span>
                       @if (item.answeredAt) {

@@ -72,10 +72,10 @@ class ExcelReportWriterTest {
     void countsARescheduledInstallationOnceAndAsksNothingAboutTheOldOne() throws IOException {
         var old = new ReportEntry(1, "Ana", "1", "Rua 1", LocalDate.of(2026, 12, 29), Shift.MORNING,
                 AppointmentOutcome.RESCHEDULE_REQUESTED, LocalDate.of(2027, 1, 8), Shift.MORNING, "Viagem", null,
-                new ReportTracking(null, 2L, null, null, true, false, null));
+                new ReportTracking(null, 2L, null, null, true, false, null, null));
         var replacement = new ReportEntry(2, "Ana", "1", "Rua 1", LocalDate.of(2027, 1, 8), Shift.MORNING,
                 AppointmentOutcome.CONFIRMED, null, null, null, null,
-                new ReportTracking(1L, null, null, null, false, false, VisitResult.CUSTOMER_ABSENT));
+                new ReportTracking(1L, null, null, null, false, false, VisitResult.CUSTOMER_ABSENT, null));
 
         try (XSSFWorkbook workbook = read(List.of(old, replacement))) {
             Sheet summary = workbook.getSheet("Resumo");

@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import java.time.Clock;
 import java.time.Instant;
@@ -42,6 +43,9 @@ class ReplyToMessageServiceTest {
             new InvitationCode("abc"), "Ana", LocalDate.of(2026, 12, 29), Shift.MORNING, CHAT,
             InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION);
     private final List<CustomerAnswer> answers = new ArrayList<>();
+    private boolean knownPlace = true;
+    private final List<Location> locations = new ArrayList<>();
+    private final List<String> landmarks = new ArrayList<>();
     private final List<Reschedule> scheduledAgain = new ArrayList<>();
     private final List<String> sent = new ArrayList<>();
     private final List<Movement> movements = new ArrayList<>();
@@ -73,6 +77,21 @@ class ReplyToMessageServiceTest {
         @Override
         public Optional<Installation> findByNumber(ChatId chatId, long number) {
             return number == 7 && stored.chatId().equals(chatId) ? Optional.of(stored) : Optional.empty();
+        }
+
+        @Override
+        public boolean knowsPlace(InvitationCode code) {
+            return knownPlace;
+        }
+
+        @Override
+        public void saveLocation(InvitationCode code, Location location) {
+            locations.add(location);
+        }
+
+        @Override
+        public void saveLandmark(InvitationCode code, String landmark) {
+            landmarks.add(landmark);
         }
 
         @Override
@@ -117,6 +136,48 @@ class ReplyToMessageServiceTest {
         assertThat(answers).containsExactly(CustomerAnswer.confirmed());
         assertThat(sent).containsExactly("Perfeito! Estamos nos deslocando.");
         assertThat(movements).containsExactly(Movement.CONFIRMED);
+    }
+
+    @Test
+    void asksWhereTheCustomerIsAfterConfirmingAndKeepsBothAnswers() {
+        knownPlace = false;
+
+        say("1");
+        service.reply(new IncomingMessage(
+                ++updates, CHAT, new MessageText("(localização)"), new Location(-29.7, -51.1)));
+        say("Portão azul ao lado da padaria");
+
+        assertThat(sent.getFirst()).startsWith("Perfeito! Estamos nos deslocando.").contains("localização");
+        assertThat(locations).containsExactly(new Location(-29.7, -51.1));
+        assertThat(landmarks).containsExactly("Portão azul ao lado da padaria");
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
+        assertThat(movements).containsExactly(
+                Movement.CONFIRMED, Movement.LOCATION_RECEIVED, Movement.LANDMARK_RECEIVED);
+    }
+
+    @Test
+    void letsTheCustomerSkipTheLocation() {
+        knownPlace = false;
+
+        say("1");
+        say("1");
+        say("Pular.");
+
+        assertThat(landmarks).isEmpty();
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
+        assertThat(sent.getLast()).isEqualTo("Tudo certo. Até a visita!");
+    }
+
+    @Test
+    void asksTheQuestionAgainWhenALocationArrivesOutOfTurn() {
+        service.reply(new IncomingMessage(
+                ++updates, CHAT, new MessageText("(localização)"), new Location(1, 1)));
+
+        assertThat(locations).isEmpty();
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
+        assertThat(movements).isEmpty();
     }
 
     @Test
