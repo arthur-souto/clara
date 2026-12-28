@@ -2,7 +2,9 @@
 
 Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
-Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`). O cliente também consulta os próprios agendamentos, e a empresa baixa um [relatório em Excel](#relatório-em-excel).
+Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`). O cliente também consulta os próprios agendamentos.
+
+A empresa acompanha tudo por um [painel web](#front-end) com login: indicadores, agendamentos, cadastro de teste, [relatório em Excel](#relatório-em-excel) e o [perfil do usuário](#perfil-e-foto).
 
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
@@ -28,23 +30,24 @@ io.github.arthursouto.claraapi
 │   ├── port.out      o que a aplicação precisa de fora
 │   └── usecase       implementação dos casos de uso
 └── infrastructure
-    ├── adapter.in    webhook, relatório e endpoint de teste
-    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC) e Excel (Apache POI)
+    ├── adapter.in    webhook, API do painel, login e filtro de token
+    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC), Excel (Apache POI), senha e token, R2 (S3)
     ├── config        beans e propriedades
     └── logging       logs em JSON
 ```
 
-Um pacote só existe quando há uma classe real nele.
+Um pacote só existe quando há uma classe real nele. O painel Angular fica em `web/`.
 
 ## Como rodar
 
-Você precisa de Java 25, Docker e, para receber mensagens do Telegram, do ngrok.
+Você precisa de Java 25, Docker, Node.js (para o painel) e, para receber mensagens do Telegram, do ngrok.
 
-1. Copie o `.env.example` para `.env` e preencha.
+1. Copie o `.env.example` para `.env` e preencha. Para o primeiro acesso ao painel, defina `CLARA_ADMIN_EMAIL` e `CLARA_ADMIN_PASSWORD`.
 2. Inicie o banco: `docker compose up -d`.
 3. Suba a aplicação: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`.
 4. [Abra o túnel](#desenvolvimento-com-ngrok) e [registre o webhook](#registrar-o-webhook).
-5. [Cadastre uma instalação de teste](#cadastro-de-teste) e abra o link devolvido.
+5. [Suba o painel](#front-end) e entre com o usuário do passo 1.
+6. [Cadastre uma instalação de teste](#cadastro-de-teste) e abra o link devolvido.
 
 No IntelliJ, informe `dev` em *Run > Edit Configurations > Active profiles* (ou a variável `SPRING_PROFILES_ACTIVE=dev`) e use a raiz do projeto como *Working directory*, para o `.env` ser lido.
 
@@ -71,6 +74,9 @@ As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem 
 | `DB_USERNAME` / `DB_PASSWORD` | não | `clara` / `clara` | acesso ao banco |
 | `DB_PORT` | não | `5432` | porta publicada pelo Docker Compose |
 | `SERVER_PORT` | não | `8080` | porta da aplicação |
+| `CLARA_JWT_PRIVATE_KEY` | fora do perfil `dev` | chave temporária no `dev` | chave RSA que assina os tokens ([autenticação](#autenticação)) |
+| `CLARA_ADMIN_EMAIL` / `CLARA_ADMIN_PASSWORD` | para o primeiro acesso | | criam o primeiro usuário |
+| `CLARA_R2_ENDPOINT`, `CLARA_R2_BUCKET`, `CLARA_R2_ACCESS_KEY_ID`, `CLARA_R2_SECRET_ACCESS_KEY` | não (as quatro ou nenhuma) | | [fotos de perfil](#perfil-e-foto) no Cloudflare R2 |
 
 ## Bot do Telegram
 
@@ -146,7 +152,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V7__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V10__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -176,7 +182,7 @@ Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tab
 - **Agendamentos:** todos os registros, filtráveis.
 
 ```shell
-curl -fOJ localhost:8080/reports/appointments.xlsx
+curl -fOJ localhost:8080/reports/appointments.xlsx -H "Authorization: Bearer $TOKEN"   # veja Autenticação
 ```
 
 | Parâmetro opcional | Uso |
@@ -190,41 +196,83 @@ A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`)
 
 ## Autenticação
 
-`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, o webhook do Telegram (que tem o próprio secret), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger.
+`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, a renovação e o logout, o webhook do Telegram (que tem o próprio secret), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger. Qualquer rota nova nasce protegida.
 
 | Rota | O que faz |
 |---|---|
 | `POST /auth/login` | recebe `email` e `password` e devolve `accessToken` (15 minutos) e `refreshToken` |
 | `POST /auth/refresh` | recebe `refreshToken` e devolve um par novo; o anterior deixa de valer |
 | `POST /auth/logout` | recebe `refreshToken` e encerra a sessão |
-| `GET /api/me` | o usuário do token |
 | `GET /.well-known/jwks.json` | chave pública, para outros serviços validarem o token |
 
-O token é um JWT assinado com RSA (RS256). Quem validar precisa conferir a assinatura, a validade, o `iss` (`clara-api`) e o `aud` (`clara`).
+```shell
+TOKEN=$(curl -s localhost:8080/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"voce@empresa.com","password":"sua-senha"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["accessToken"])')
+```
+
+O token é um JWT assinado com RSA (RS256). Quem validar precisa conferir a assinatura, a validade, o `iss` (`clara-api`) e o `aud` (`clara`). O nome e o e-mail dentro dele são os do momento da emissão: depois de uma alteração, só mudam no próximo token.
+
+Para gerar a chave e usar em `CLARA_JWT_PRIVATE_KEY=file:keys/jwt-private.pem`:
 
 ```shell
 mkdir -p keys && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/jwt-private.pem
 chmod 600 keys/jwt-private.pem
 ```
 
-| Variável | Uso |
+Sem a chave, o perfil `dev` usa uma temporária, e os tokens deixam de valer a cada reinício. A pasta `keys/` não vai para o git.
+
+**Primeiro usuário:** é criado a partir de `CLARA_ADMIN_EMAIL` e `CLARA_ADMIN_PASSWORD` (12 caracteres ou mais), só enquanto não houver nenhum. Depois disso, mudar essas variáveis não altera a conta. Ainda não há cadastro de outros usuários, troca de senha nem perfis de acesso.
+
+**Sessão:** dura 30 dias a partir do login, e renovar não estende o prazo. Reusar um `refreshToken` já trocado encerra a sessão, então o cliente deve fazer **uma renovação por vez**. O banco guarda só o hash do token. O logout não cancela o `accessToken` já emitido, que vale até expirar.
+
+**Tentativas:** após 5 erros do mesmo endereço na mesma conta em 15 minutos (ou 20 do endereço, ou 50 na conta), o login responde `429`. A contagem fica em memória: vale por instância e zera ao reiniciar.
+
+## Perfil e foto
+
+| Rota | O que faz |
 |---|---|
-| `CLARA_JWT_PRIVATE_KEY` | `file:keys/jwt-private.pem`. Obrigatória fora do perfil `dev`; sem ela, o `dev` usa uma chave temporária |
-| `CLARA_ADMIN_EMAIL`, `CLARA_ADMIN_PASSWORD` | criam o primeiro usuário, só enquanto não houver nenhum. A senha tem no mínimo 12 caracteres |
+| `GET /api/me` | `id`, `name`, `email` e `hasPhoto` do usuário logado |
+| `PUT /api/me` | recebe `name`, `email` e `currentPassword`; a senha só é necessária para trocar o e-mail (`422` se errada, `409` se o e-mail já existe) |
+| `GET /api/me/photo` | a imagem, ou `404` |
+| `PUT /api/me/photo` | a própria imagem no corpo: PNG, JPEG ou WebP, até 1 MB, conferida pelo conteúdo |
+| `DELETE /api/me/photo` | remove a foto |
 
-A sessão dura 30 dias a partir do login; renovar não estende o prazo. Reusar um `refreshToken` já trocado encerra a sessão, então o cliente deve fazer **uma renovação por vez**. O banco guarda só o hash do token. O logout não cancela o `accessToken` já emitido, que vale até expirar.
+Cada usuário só acessa a própria conta: o id vem do token.
 
-Após 5 tentativas erradas do mesmo endereço na mesma conta em 15 minutos (ou 20 do endereço, ou 50 na conta), o login responde `429`. A contagem fica em memória: vale por instância e zera ao reiniciar.
+As imagens ficam no Cloudflare R2, em um bucket **privado**. O banco guarda só a chave do arquivo, e a API entrega a foto a quem está logado. Para ligar:
 
-## API do front end
+1. No painel da Cloudflare, em **R2 Object Storage**, crie um bucket, sem acesso público.
+2. Em **Manage R2 API Tokens**, crie um token **Object Read & Write** limitado a esse bucket. A chave secreta só aparece uma vez.
+3. Preencha no `.env`, com o endpoint **sem** o nome do bucket:
+
+```
+CLARA_R2_ENDPOINT=https://<account-id>.r2.cloudflarestorage.com
+CLARA_R2_BUCKET=<bucket>
+CLARA_R2_ACCESS_KEY_ID=
+CLARA_R2_SECRET_ACCESS_KEY=
+```
+
+4. Reinicie a aplicação.
+
+Sem essas variáveis a aplicação funciona (o log mostra `No image storage configured`), e o envio de foto responde `503`. Com só algumas delas, a aplicação não sobe.
+
+## Front end
+
+Painel em Angular, com componentes Fluent, ícones Lucide e todo o design em [web/src/token.css](web/src/token.css). Com a API rodando:
+
+```shell
+cd web
+npm install
+npm start          # http://localhost:4200
+```
+
+Detalhes em [web/README.md](web/README.md). Além das rotas acima, o painel usa:
 
 | Rota | Devolve |
 |---|---|
 | `GET /api/features` | `devEndpoints`: se o cadastro de teste está disponível |
 | `GET /api/appointments` | os agendamentos do relatório em JSON, com os mesmos filtros |
 | `GET /api/activities?limit=15` | as movimentações mais recentes (de 1 a 100) |
-
-Os dois últimos expõem dados de clientes e exigem login. O front pede o login, renova o token sozinho e mostra o usuário em `/usuario`. O front fica em `web/`; com a API rodando, use `npm install && npm start` e abra `http://localhost:4200`.
 
 ## Cadastro de teste
 
@@ -233,7 +281,7 @@ Os dois últimos expõem dados de clientes e exigem login. O front pede o login,
 `POST /dev/installations` cadastra um cliente e uma instalação e devolve o convite. Ele não envia mensagem: isso acontece quando o cliente abre o link. O endpoint só existe com o perfil `dev` (`clara.dev-endpoints.enabled`); sem o perfil, responde 404.
 
 ```shell
-curl -X POST 'localhost:8080/dev/installations?asUrl=true' -H 'Content-Type: application/json' \
+curl -X POST 'localhost:8080/dev/installations?asUrl=true' -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"customerName":"Ana","phone":"+5500000000000","address":"Rua de Teste, 1","date":"2026-12-29","shift":"MORNING"}'
 ```
 

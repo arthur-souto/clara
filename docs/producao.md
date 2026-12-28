@@ -6,10 +6,14 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 ### Segurança
 
-- [ ] **Autenticação no relatório.** `GET /reports/appointments.xlsx` entrega nome, telefone e endereço de todos os clientes a quem souber a URL.
-- [ ] **Perfil `dev` desligado.** Com ele, `POST /dev/installations` cadastra sem autenticação.
+- [x] **Autenticação** no relatório, na API do painel e no cadastro de teste.
+- [ ] **Perfis de acesso.** Todo usuário logado vê os dados de todos os clientes.
+- [ ] **Gestão de usuários:** cadastro, desativação e troca ou recuperação de senha. Hoje só existe o primeiro usuário.
+- [ ] **Chave JWT fixa** em um cofre de segredos, e um plano para trocá-la.
+- [ ] **Limite de tentativas compartilhado.** Hoje fica em memória, por instância. Atrás de um proxy que não seja local, ele precisa informar o endereço real do cliente.
+- [ ] **Perfil `dev` desligado.** Ele é só para teste: cadastra instalações e mostra links de convite.
 - [ ] **Swagger desligado ou protegido.** `/swagger-ui.html` e `/v3/api-docs` estão habilitados por padrão (`springdoc.api-docs.enabled` e `springdoc.swagger-ui.enabled`).
-- [ ] **Segredos fora do `.env`.** Token do bot, secret do webhook e senha do banco em um cofre de segredos. A senha padrão `clara` não pode ir para o servidor.
+- [ ] **Segredos fora do `.env`.** Token do bot, secret do webhook, chaves do R2 e senha do banco em um cofre de segredos. A senha padrão `clara` não pode ir para o servidor.
 
 ### Dados pessoais (LGPD)
 
@@ -21,7 +25,7 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 - [ ] Hospedagem com HTTPS e domínio fixo no lugar do ngrok, e o webhook registrado nessa URL.
 - [ ] PostgreSQL gerenciado, com backup e restauração testada. O `docker-compose.yml` é só para desenvolvimento.
-- [ ] Empacotamento para o deploy (não há `Dockerfile`) e publicação pelo CI, que hoje só compila e testa.
+- [ ] Empacotamento para o deploy (não há `Dockerfile`) e publicação pelo CI, que hoje só compila e testa o backend, não o `web/`.
 
 ## Necessário para a operação
 

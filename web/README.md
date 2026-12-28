@@ -1,59 +1,47 @@
-# ClaraWeb
+# Painel da Clara
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+Front end em Angular 22 (componentes standalone e signals), com [Fluent UI Web Components](https://github.com/microsoft/fluentui/tree/master/packages/web-components) e ícones [Lucide](https://lucide.dev).
 
-## Development server
+## Rodar
 
-To start a local development server, run:
+Com a API em `localhost:8080`:
 
-```bash
-ng serve
+```shell
+npm install
+npm start        # http://localhost:4200
+npm test
+npm run build    # gera dist/clara-web
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev` e `/reports` para a API. Depois de mudá-lo, reinicie o `npm start`. Em produção, o servidor que entregar o `dist` precisa fazer o mesmo repasse e devolver o `index.html` para as demais rotas.
 
-## Code scaffolding
+## Telas
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+| Rota | Tela |
+|---|---|
+| `/login` | entrada |
+| `/` | Dashboard: indicadores, situação e atividade recente |
+| `/agendamentos` | lista com busca, filtros e o link de convite |
+| `/instalacoes/nova` | cadastro de teste, só quando a API está no perfil `dev` |
+| `/relatorios` | pré-visualização e download da planilha |
+| `/usuario` | nome, e-mail e foto |
 
-```bash
-ng generate component component-name
+## Onde fica cada coisa
+
+```text
+src/app
+├── core       sessão, interceptor do token, usuário atual e chamadas à API
+├── layout     cabeçalho e menu lateral
+├── pages      uma pasta por tela
+└── shared     ícones e redução de imagem
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Design
 
-```bash
-ng generate --help
-```
+Cores, fontes, espaçamentos e medidas ficam em [src/token.css](src/token.css); os componentes usam só `var(--...)`. A interface é preto e branco, com cor apenas na logo (`public/brand/`) e nas situações.
 
-## Building
+Para pôr uma foto no login, coloque o arquivo em `public/` e troque `--claraLoginImage: none` por `url('/login.jpg')`.
 
-To build the project run:
+## Sessão
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+O `accessToken` fica só na memória e o `refreshToken` no `localStorage`, para a sessão sobreviver a um F5. A renovação é uma por vez, mesmo com várias abas, porque reusar um token de renovação encerra a sessão. Como o `localStorage` é acessível por JavaScript, não adicione scripts de terceiros sem avaliar esse risco.
