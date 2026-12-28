@@ -15,7 +15,7 @@ describe('Shell', () => {
     TestBed.tick();
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/features').flush({ devEndpoints: false });
-    TestBed.inject(HttpTestingController).expectOne('/api/me').flush({ id: 1, name: 'Ana Souza', email: 'ana@exemplo.com' });
+    TestBed.inject(HttpTestingController).expectOne('/api/me').flush({ id: 1, name: 'Ana Souza', email: 'ana@exemplo.com', hasPhoto: false });
     await fixture.whenStable();
 
     const header = fixture.nativeElement.querySelector('header').textContent;
@@ -34,7 +34,7 @@ describe('Shell', () => {
 
     TestBed.tick();
     TestBed.inject(HttpTestingController).expectOne('/api/features').flush({ devEndpoints });
-    TestBed.inject(HttpTestingController).expectOne('/api/me').flush({ id: 1, name: 'Ana Souza', email: 'ana@exemplo.com' });
+    TestBed.inject(HttpTestingController).expectOne('/api/me').flush({ id: 1, name: 'Ana Souza', email: 'ana@exemplo.com', hasPhoto: false });
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('nav').textContent.includes('Nova instalação')).toBe(devEndpoints);

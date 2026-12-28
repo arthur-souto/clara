@@ -1,15 +1,47 @@
-dl {
+.card {
+  max-width: var(--claraFormWidth);
+  margin-bottom: var(--spacingVerticalL);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalM);
+}
+
+.photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalM);
+}
+
+.avatar {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--spacingVerticalS) var(--spacingHorizontalXXL);
-  margin: 0 0 var(--spacingVerticalL);
+  place-items: center;
+  overflow: hidden;
+  width: var(--claraAvatarLarge);
+  height: var(--claraAvatarLarge);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  font-size: var(--fontSizeBase600);
+  font-weight: var(--fontWeightSemibold);
 }
 
-dt {
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.note {
   color: var(--colorNeutralForeground3);
+  font-weight: var(--fontWeightRegular);
 }
 
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacingHorizontalS);
 }

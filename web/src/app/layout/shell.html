@@ -11,7 +11,13 @@
   <div class="account">
     @if (user.value(); as me) {
       <a class="profile" routerLink="/usuario" [attr.aria-label]="'Ver usuário ' + me.name">
-        <span class="avatar" aria-hidden="true">{{ user.initials() }}</span>
+        <span class="avatar" aria-hidden="true">
+          @if (user.photo(); as url) {
+            <img [src]="url" alt="" />
+          } @else {
+            {{ user.initials() }}
+          }
+        </span>
         <span class="who">
           <strong>{{ me.name }}</strong>
           <small>{{ me.email }}</small>
