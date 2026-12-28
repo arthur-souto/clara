@@ -70,6 +70,8 @@ As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem 
 | `TELEGRAM_BOT_USERNAME` | só com `asUrl=true` | | nome do bot, sem `@`, usado no link de convite |
 | `CLARA_COMPANY_NAME` | não | `Clara` | nome da empresa na mensagem; se definida, não pode ficar vazia |
 | `CLARA_TIME_ZONE` | não | `America/Sao_Paulo` | fuso usado para saber o dia de hoje no reagendamento e mostrar os horários do relatório |
+| `CLARA_CONFIRMATIONS_ENABLED` | não | `false` | [confirmação automática](#confirmação-automática) |
+| `CLARA_REMINDER_AFTER` / `CLARA_NO_ANSWER_AFTER` | não | `30m` | prazos do lembrete e do sem resposta |
 | `DB_URL` | não | `jdbc:postgresql://localhost:5432/clara` | endereço do banco |
 | `DB_USERNAME` / `DB_PASSWORD` | não | `clara` / `clara` | acesso ao banco |
 | `DB_PORT` | não | `5432` | porta publicada pelo Docker Compose |
@@ -77,6 +79,18 @@ As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem 
 | `CLARA_JWT_PRIVATE_KEY` | fora do perfil `dev` | chave temporária no `dev` | chave RSA que assina os tokens ([autenticação](#autenticação)) |
 | `CLARA_ADMIN_EMAIL` / `CLARA_ADMIN_PASSWORD` | para o primeiro acesso | | criam o primeiro usuário |
 | `CLARA_R2_ENDPOINT`, `CLARA_R2_BUCKET`, `CLARA_R2_ACCESS_KEY_ID`, `CLARA_R2_SECRET_ACCESS_KEY` | não (as quatro ou nenhuma) | | [fotos de perfil](#perfil-e-foto) no Cloudflare R2 |
+
+## Confirmação automática
+
+Com `CLARA_CONFIRMATIONS_ENABLED=true`, o bot escreve sozinho na véspera ou no dia da instalação, entre 08:00 e 20:00:
+
+1. envia a confirmação;
+2. sem resposta em 30 minutos (`CLARA_REMINDER_AFTER`), envia um lembrete;
+3. sem resposta em mais 30 minutos (`CLARA_NO_ANSWER_AFTER`), marca como sem resposta. Uma resposta atrasada ainda vale.
+
+Só recebe quem já vinculou o chat pelo link de convite e não está marcado como "não contatar". Quem já foi perguntado sobre uma instalação só recebe a próxima depois de resolver a primeira. A aplicação começa a enviar assim que sobe, por isso vem desligada.
+
+A tela **Despacho** do painel separa as visitas do dia em "Pode ir", "Ligar antes" e "Não vá".
 
 ## Bot do Telegram
 
@@ -100,7 +114,7 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | saudação (`oi`, `ois`, `olá`, `bom dia`, `/ajuda`) com a conversa aberta | repete a pergunta e mostra os comandos, sem contar como não entendido |
 | qualquer outro texto sem conversa aberta | mostra os comandos |
 
-No reagendamento, o dia pode ser `05/01`, `05/01/2027`, `hoje` ou `amanhã`, de hoje até 90 dias; o turno, `1`/`manhã` ou `2`/`tarde`. Se o dia escolhido passar antes de o cliente terminar, o bot pergunta de novo. A data original da instalação não muda: o pedido fica para a empresa confirmar.
+No reagendamento, o dia pode ser `05/01`, `05/01/2027`, `hoje` ou `amanhã`, de hoje até 90 dias; o turno, `1`/`manhã` ou `2`/`tarde`. Se o dia escolhido passar antes de o cliente terminar, o bot pergunta de novo. A instalação original fica como reagendamento solicitado e é criada uma nova na data escolhida, pendente até o cliente confirmar.
 
 - O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.
 - Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações; a resposta vale só para a última em que houve interação. Depois de respondida, é preciso escolher outra em `/pendentes`.
@@ -172,6 +186,20 @@ Depois do commit sai o log `Movement saved`, com o `installationId`. Os logs de 
 
 Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada `update_id`: no reenvio o bot manda o mesmo texto, sem mudar o estado. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
 
+## Economia
+
+Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de dias anteriores: realizada, ou perdida por cliente ausente, local sem condições, endereço errado ou outro motivo. Um administrador informa o custo médio de uma visita na tela **Economia**, que mostra por período:
+
+- **Economia estimada:** visitas canceladas ou reagendadas pelo cliente, sem resultado registrado, vezes o custo. É uma estimativa: nem toda visita avisada teria sido feita e perdida.
+- **Gasto com visitas perdidas** e **taxa de perda**, sobre as visitas com resultado registrado, com os motivos.
+
+| Rota | O que faz |
+|---|---|
+| `PUT /api/appointments/{numero}/visit` | registra o resultado (`{"result": "DONE"}`); `null` desfaz |
+| `PUT /api/appointments/visits` | o mesmo resultado em até 500 visitas (`{"numbers": [1, 2], "result": "DONE"}`); grava todas ou nenhuma |
+| `GET /api/savings?from&to` | os números do período, pela data da visita |
+| `PUT /api/admin/visit-cost` | custo médio de uma visita (`{"cost": 120.5}`), só administrador |
+
 ## Relatório em Excel
 
 `GET /reports/appointments.xlsx` baixa uma planilha com quatro abas:
@@ -179,7 +207,9 @@ Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tab
 - **Resumo:** taxas de resposta e de confirmação e totais por situação, com filtro por turno e período.
 - **Ações pendentes:** quem precisa de contato, por prioridade, com o que fazer.
 - **Agenda:** situação de cada data e turno.
-- **Agendamentos:** todos os registros, filtráveis.
+- **Agendamentos:** todos os registros, filtráveis, com o despacho (pode ir, ligar antes ou não vá), o reagendamento que liga um registro ao outro, quando o bot enviou a confirmação e o lembrete, se o cliente tem canal vinculado e se é de teste.
+
+Um pedido de reagendamento que já virou um novo agendamento continua listado, mas não entra nas taxas, na agenda do dia nem nas ações pendentes, para a instalação não contar duas vezes.
 
 ```shell
 curl -fOJ localhost:8080/reports/appointments.xlsx -H "Authorization: Bearer $TOKEN"   # veja Autenticação
@@ -188,11 +218,16 @@ curl -fOJ localhost:8080/reports/appointments.xlsx -H "Authorization: Bearer $TO
 | Parâmetro opcional | Uso |
 |---|---|
 | `from`, `to` | datas dos agendamentos (`AAAA-MM-DD`), inclusive |
-| `outcome` | `CONFIRMED`, `RESCHEDULE_REQUESTED`, `CANCELLATION_REQUESTED`, `IN_SERVICE`, `NO_ANSWER` ou `PENDING` |
+| `outcome` | `CONFIRMED`, `RESCHEDULE_REQUESTED`, `CANCELLATION_REQUESTED`, `IN_SERVICE`, `NO_ANSWER` ou `PENDING`; pode repetir |
+| `shift` | `MORNING` ou `AFTERNOON` |
+| `q` | parte do nome, telefone ou endereço |
+| `linked` | `true` ou `false`: cliente com ou sem canal no bot |
+| `testCustomer` | `true` ou `false`: só ou sem clientes de teste |
+| `hideReplaced` | `true` oculta o que já virou um novo agendamento |
 
 A planilha tem nome, telefone e endereço dos clientes e exige login. Os horários saem no fuso de `CLARA_TIME_ZONE` (padrão `America/Sao_Paulo`).
 
-A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`) e é gerada uma por vez, para não faltar memória.
+A planilha aceita até 20.000 agendamentos (acima disso, 422: restrinja os filtros) e é gerada uma por vez, para não faltar memória.
 
 ## Autenticação
 
@@ -239,7 +274,7 @@ Na aba **Administrador** do painel, só para quem tem o papel de administrador. 
 
 | Rota | O que faz |
 |---|---|
-| `GET /api/admin/users` | lista os usuários |
+| `GET /api/admin/users` | usuários, paginados; filtros `q` e `onlyTest` |
 | `POST /api/admin/users` | cadastra: `name`, `email`, `password` (12 a 72), `admin`, `testUser`, `active` |
 | `PUT /api/admin/users/{id}` | altera; `password` vazia mantém a atual |
 | `DELETE /api/admin/users/{id}` | exclui a conta, as sessões e a foto |
@@ -256,7 +291,7 @@ Em **Administrador → Clientes**: cadastro, edição, exclusão, marcadores e E
 
 | Rota | O que faz |
 |---|---|
-| `GET /api/admin/customers` | lista os clientes |
+| `GET /api/admin/customers` | clientes, paginados; filtros `q`, `onlyMessaged` e `onlyTest` |
 | `POST /api/admin/customers` | cadastra: `name`, `phone`, `address`, `testCustomer`, `doNotContact` |
 | `PUT /api/admin/customers/{id}` | altera os mesmos campos; o vínculo com o Telegram é mantido |
 | `DELETE /api/admin/customers/{id}` | apaga o cliente, os agendamentos, as respostas, o histórico e as mensagens guardadas |
@@ -311,8 +346,11 @@ Detalhes em [web/README.md](web/README.md). Além das rotas acima, o painel usa:
 | Rota | Devolve |
 |---|---|
 | `GET /api/features` | `devEndpoints`: se o cadastro de teste está disponível |
-| `GET /api/appointments` | os agendamentos do relatório em JSON, com os mesmos filtros |
-| `GET /api/activities?limit=15` | as movimentações mais recentes (de 1 a 100) |
+| `GET /api/appointments` | agendamentos, paginados; os mesmos [filtros da planilha](#relatório-em-excel) |
+| `GET /api/appointments/summary` | quantos agendamentos há em cada situação |
+| `GET /api/activities` | as movimentações, da mais recente para a mais antiga, paginadas |
+
+Toda listagem é paginada: `page` (a primeira é `0`) e `size` (até 100). A resposta é `{items, total, page, size}`. As planilhas continuam trazendo tudo.
 | `GET /api/customers?name=` | até 8 clientes cujo nome contém o texto (2 letras ou mais), sem diferenciar acentos |
 
 ## Cadastro de teste

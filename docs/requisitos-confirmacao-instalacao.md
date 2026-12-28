@@ -18,7 +18,7 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 | RF04: Cliente quer reagendar | feito; além do dia e do turno, o bot pergunta o motivo. A data deve ser de hoje até 90 dias |
 | RF05: Cliente desiste | feito, respondendo com o número `3` |
 | RF06: Resposta não entendida | feito, sem aviso ao atendente |
-| RF07: Cliente não responde | pendente |
+| RF07: Cliente não responde | feito, com a [confirmação automática](../README.md#confirmação-automática) ligada; o operador vê no painel, sem notificação |
 | RF09: Consultar agendamentos | feito |
 | RF08: Exportar para Excel | feito |
 
@@ -53,7 +53,7 @@ hoje, no turno da manhã. Você estará em casa para receber o técnico?
 - O bot pergunta o dia, depois o turno e depois o motivo. (+)
 - O bot registra o novo dia, o novo turno e o motivo.
 - O bot não aceita data passada nem além de 90 dias. (+)
-- A data original não muda; a empresa confirma o novo horário.
+- A data original não muda; é criado um novo agendamento na data escolhida, confirmado como os demais. (+)
 - O status muda para `REAGENDAMENTO_SOLICITADO`.
 
 ### RF05: Cliente desiste
@@ -94,6 +94,12 @@ Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem 
 
 - `/agendamentos` lista os agendamentos do chat com a situação de cada um.
 - `/pendentes` lista os que aguardam resposta, e o cliente escolhe qual responder.
+
+### RF10: Registrar o resultado da visita e medir a economia (+)
+
+- O operador registra se a visita foi realizada ou perdida, e o motivo. Não há registro antes do dia da visita.
+- O administrador informa o custo médio de uma visita.
+- O painel mostra por período as visitas evitadas, as perdidas, a taxa de perda e os valores em reais. A economia é apresentada como estimativa.
 
 ## Casos de conversa
 
