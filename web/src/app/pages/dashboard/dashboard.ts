@@ -4,15 +4,17 @@ import { httpResource } from '@angular/common/http';
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { appointmentPage } from '../../core/appointment-search';
-import { Activity, formatDay, MOVEMENT_LABELS, OUTCOME_LABELS } from '../../core/appointments';
+import { Activity, Appointment, formatDay, MOVEMENT_LABELS, OUTCOME_LABELS } from '../../core/appointments';
 import { Page } from '../../core/page';
+import { Conversation } from '../../shared/conversation/conversation';
 import { Counts, NEEDS_ATTENTION, summarize, today, WAITING } from '../../core/summary';
+import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
 import { Pager } from '../../shared/pager/pager';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, Icon, Pager, RouterLink],
+  imports: [Conversation, ConversationButton, DatePipe, Icon, Pager, RouterLink],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
@@ -37,6 +39,8 @@ export class Dashboard {
   );
 
   protected readonly summary = computed(() => (this.counts.hasValue() ? summarize(this.counts.value()) : null));
+
+  protected readonly talking = signal<Appointment | null>(null);
 
   protected readonly filters = {
     all: { reagendados: 'ocultar' },

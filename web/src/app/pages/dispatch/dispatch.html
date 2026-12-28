@@ -62,6 +62,28 @@
   </div>
 }
 
+@if (photo(); as open) {
+  <div class="viewer" role="dialog" aria-modal="true" [attr.aria-label]="'Foto de ' + open.item.customerName" (keydown.escape)="closePhoto()">
+    <div class="card">
+      <h2>{{ open.item.customerName }}, {{ formatDay(open.item.date, open.item.shift) }}</h2>
+      <img [src]="open.url" alt="Local da instalação enviado pelo cliente" />
+      <div class="viewer-actions">
+        @if (user.value()?.admin) {
+          <fluent-button appearance="primary" (click)="review(open.item, true)" [attr.disabled]="saving() ? '' : null">Aprovar</fluent-button>
+          <fluent-button (click)="review(open.item, false)" [attr.disabled]="saving() ? '' : null">Reprovar</fluent-button>
+        } @else {
+          <span>Só um administrador aprova ou reprova.</span>
+        }
+        <fluent-button appearance="subtle" (click)="closePhoto()">Fechar</fluent-button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (talking(); as item) {
+  <app-conversation [appointment]="item.number" [customer]="item.customerName" (closed)="talking.set(null)" />
+}
+
 @if (feedback()) {
   <p class="toast" role="status"><app-icon name="check" />{{ feedback() }}</p>
 }
@@ -86,7 +108,7 @@
                       <fluent-checkbox aria-label="Marcar todas desta lista" [checked]="allChecked(pickable)" (change)="check(pickable, $any($event.target).checked)" />
                     }
                   </th>
-                  <th>Instalação</th><th>Cliente</th><th>Endereço</th><th>Situação</th><th>Observação</th><th>Visita</th>
+                  <th>Instalação</th><th>Cliente</th><th>Conversa</th><th>Endereço</th><th>Situação</th><th>Observação</th><th>Visita</th>
                 </tr>
               </thead>
               <tbody>
@@ -102,6 +124,7 @@
                       {{ item.customerName }}
                       <a class="sub" [href]="'tel:' + item.phone">{{ item.phone }}</a>
                     </td>
+                    <td><app-conversation-button [customer]="item.customerName" [count]="item.tracking?.messages" (opened)="talking.set(item)" /></td>
                     <td>
                       {{ item.address }}
                       @if (item.tracking?.place; as place) {
@@ -126,7 +149,21 @@
                       @if (item.reason) {
                         <span class="sub">{{ item.reason }}</span>
                       }
-                      @if (!item.newDate && !item.reason) {
+                      @for (problem of problems(item.tracking?.checklist); track problem) {
+                        <span class="problem"><app-icon name="triangleAlert" />{{ problem }}</span>
+                      }
+                      @if (user.value()?.admin && item.tracking?.checklist?.addressRight === false) {
+                        @if (item.tracking?.checklist?.newAddress) {
+                          <fluent-button size="small" (click)="reviewAddress(item, true)" [attr.disabled]="saving() ? '' : null">Usar o novo endereço</fluent-button>
+                        }
+                        <fluent-button size="small" (click)="reviewAddress(item, false)" [attr.disabled]="saving() ? '' : null">Manter o atual</fluent-button>
+                      }
+                      @if (item.tracking?.checklist?.photo; as status) {
+                        <fluent-button size="small" (click)="openPhoto(item)">
+                          {{ status === 'PENDING' ? 'Analisar foto' : status === 'APPROVED' ? 'Foto aprovada' : 'Ver foto' }}
+                        </fluent-button>
+                      }
+                      @if (!item.newDate && !item.reason && !problems(item.tracking?.checklist).length && !item.tracking?.checklist?.photo) {
                         —
                       }
                     </td>

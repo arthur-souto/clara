@@ -65,7 +65,7 @@
       <table>
         <thead>
           <tr>
-            <th>Instalação</th><th>Cliente</th><th>Telefone</th><th>Endereço</th>
+            <th>Instalação</th><th>Cliente</th><th>Conversa</th><th>Telefone</th><th>Endereço</th>
             <th>Situação</th><th>Nova data</th><th>Motivo</th><th>Respondido em</th>
             @if (devEndpoints()) {
               <th>Convite</th>
@@ -77,6 +77,7 @@
             <tr>
               <td>{{ formatDay(item.date, item.shift) }}</td>
               <td>{{ item.customerName }}</td>
+              <td><app-conversation-button [customer]="item.customerName" [count]="item.tracking?.messages" (opened)="talking.set(item)" /></td>
               <td>{{ item.phone }}</td>
               <td>{{ item.address }}</td>
               <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span></td>
@@ -102,11 +103,15 @@
               }
             </tr>
           } @empty {
-            <tr><td colspan="9">Nenhum agendamento encontrado.</td></tr>
+            <tr><td colspan="10">Nenhum agendamento encontrado.</td></tr>
           }
         </tbody>
       </table>
     </div>
     <app-pager [page]="data.page" [total]="data.total" [size]="data.size" (changed)="page.set($event)" />
   </section>
+}
+
+@if (talking(); as item) {
+  <app-conversation [appointment]="item.number" [customer]="item.customerName" (closed)="talking.set(null)" />
 }

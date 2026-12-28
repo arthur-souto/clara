@@ -51,12 +51,13 @@
       <div class="table-scroll">
         <table>
           <thead>
-            <tr><th>Cliente</th><th>Telefone</th><th>Instalação</th><th>Situação</th><th>Nova data</th><th>Motivo</th></tr>
+            <tr><th>Cliente</th><th>Conversa</th><th>Telefone</th><th>Instalação</th><th>Situação</th><th>Nova data</th><th>Motivo</th></tr>
           </thead>
           <tbody>
             @for (item of list.items; track item.number) {
               <tr>
                 <td>{{ item.customerName }}</td>
+                <td><app-conversation-button [customer]="item.customerName" [count]="item.tracking?.messages" (opened)="talking.set(item)" /></td>
                 <td>{{ item.phone }}</td>
                 <td>{{ formatDay(item.date, item.shift) }}</td>
                 <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span></td>
@@ -121,4 +122,8 @@
       </table>
     </div>
   </section>
+}
+
+@if (talking(); as item) {
+  <app-conversation [appointment]="item.number" [customer]="item.customerName" (closed)="talking.set(null)" />
 }

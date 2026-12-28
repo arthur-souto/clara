@@ -16,6 +16,10 @@ export interface Appointment {
   tracking?: { rescheduledFrom: number | null; rescheduledTo: number | null; visit: VisitResult | null;
     /** Onde o cliente disse estar; pode vir só uma das partes. */
     place: { latitude: number | null; longitude: number | null; landmark: string | null } | null;
+    /** Nulo onde o cliente não respondeu. */
+    checklist: Checklist;
+    /** Quantas mensagens da sessão foram guardadas. */
+    messages: number;
   };
 }
 
@@ -24,6 +28,35 @@ export interface Activity {
   customerName: string;
   movement: keyof typeof MOVEMENT_LABELS;
   at: string;
+}
+
+export interface Checklist {
+  adultPresent: boolean | null;
+  powerOutlet: boolean | null;
+  access: boolean | null;
+  photo: 'PENDING' | 'APPROVED' | 'REJECTED' | null;
+  /** Foi perguntado sobre o local e deixou algo sem dizer. */
+  unanswered: boolean;
+  /** Falso enquanto o endereço que o cliente contestou não for conferido. */
+  addressRight: boolean | null;
+  newAddress: string | null;
+}
+
+/** O que impede a instalação, segundo o próprio cliente ou quem olhou a foto. */
+export function problems(checklist: Checklist | undefined): string[] {
+  if (!checklist) {
+    return [];
+  }
+  return [
+    checklist.adultPresent === false && 'Sem adulto no local',
+    checklist.powerOutlet === false && 'Sem ponto de energia',
+    checklist.access === false && 'Acesso não liberado',
+    checklist.photo === 'PENDING' && 'Foto aguardando análise',
+    checklist.photo === 'REJECTED' && 'Foto reprovada',
+    checklist.unanswered && 'Não respondeu sobre o local',
+    checklist.addressRight === false &&
+      (checklist.newAddress ? `Endereço errado. Informado: ${checklist.newAddress}` : 'Cliente diz que o endereço está errado'),
+  ].filter((problem): problem is string => !!problem);
 }
 
 export const OUTCOME_LABELS: Record<AppointmentOutcome, string> = {
@@ -61,6 +94,12 @@ export const MOVEMENT_LABELS = {
   LOCATION_RECEIVED: 'Enviou a localização',
   LANDMARK_RECEIVED: 'Informou um ponto de referência',
   LOCATION_SKIPPED: 'Não informou a localização',
+  CHECK_ANSWERED: 'Respondeu sobre o local',
+  CHECKLIST_SKIPPED: 'Não respondeu sobre o local',
+  PHOTO_RECEIVED: 'Enviou uma foto',
+  ADDRESS_CONFIRMED: 'Endereço confirmado',
+  ADDRESS_REJECTED: 'Endereço contestado',
+  ADDRESS_INFORMED: 'Novo endereço informado',
 };
 
 export function formatDay(date: string, shift: Shift | null): string {

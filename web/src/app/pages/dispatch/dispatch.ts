@@ -5,12 +5,15 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { appointmentPage } from '../../core/appointment-search';
-import { Appointment, formatDay, OUTCOME_LABELS, OUTCOMES } from '../../core/appointments';
+import { Appointment, formatDay, OUTCOME_LABELS, OUTCOMES, problems } from '../../core/appointments';
 import { ClaraApi } from '../../core/clara-api';
 import { GROUPS, outcomesFor } from '../../core/dispatch';
 import { errorMessage } from '../../core/error-message';
 import { today } from '../../core/summary';
 import { VISIT_RESULTS, VisitResult } from '../../core/visits';
+import { CurrentUser } from '../../core/current-user';
+import { Conversation } from '../../shared/conversation/conversation';
+import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
 import { Pager } from '../../shared/pager/pager';
 
@@ -20,7 +23,7 @@ const FEEDBACK_MS = 5_000;
 
 @Component({
   selector: 'app-dispatch',
-  imports: [DatePipe, Icon, Pager],
+  imports: [Conversation, ConversationButton, DatePipe, Icon, Pager],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './dispatch.html',
   // Os filtros têm a mesma aparência dos de Agendamentos.
@@ -29,6 +32,12 @@ const FEEDBACK_MS = 5_000;
 export class DispatchPage {
   private readonly api = inject(ClaraApi);
 
+  protected readonly user = inject(CurrentUser);
+  /** O agendamento cuja conversa está aberta. */
+  protected readonly talking = signal<Appointment | null>(null);
+  /** A foto aberta para análise. */
+  protected readonly photo = signal<{ item: Appointment; url: string } | null>(null);
+  protected readonly problems = problems;
   protected readonly visitResults = VISIT_RESULTS;
   protected readonly today = today;
   protected readonly error = signal('');
@@ -55,7 +64,13 @@ export class DispatchPage {
       computed(() =>
         this.invalidPeriod() || !outcomes().length
           ? undefined
-          : { from: this.from(), to: this.to(), outcomes: outcomes(), page: page() },
+          : {
+              from: this.from(),
+              to: this.to(),
+              outcomes: outcomes(),
+              page: page(),
+              extra: { dispatch: group.decision.toUpperCase() },
+            },
       ),
     );
     return { ...group, page, result, hidden: computed(() => !outcomes().length) };
@@ -93,6 +108,7 @@ export class DispatchPage {
     inject(DestroyRef).onDestroy(() => {
       clearInterval(timer);
       clearTimeout(this.feedbackTimer);
+      this.closePhoto();
     });
   }
 
@@ -169,6 +185,37 @@ export class DispatchPage {
 
   private visitLabel(result: VisitResult): string {
     return VISIT_RESULTS.find((item) => item.value === result)?.label ?? result;
+  }
+
+  protected openPhoto(item: Appointment): void {
+    this.error.set('');
+    this.api.photo(item.number).subscribe({
+      next: (image) => {
+        this.closePhoto();
+        this.photo.set({ item, url: URL.createObjectURL(image) });
+      },
+      error: () => this.error.set('Não foi possível buscar a foto.'),
+    });
+  }
+
+  protected closePhoto(): void {
+    const open = this.photo();
+    if (open) {
+      URL.revokeObjectURL(open.url);
+      this.photo.set(null);
+    }
+  }
+
+  protected review(item: Appointment, approved: boolean): void {
+    const message = `Foto de ${item.customerName} ${approved ? 'aprovada' : 'reprovada'}.`;
+    this.save(this.api.reviewPhoto(item.number, approved), message, () => this.closePhoto());
+  }
+
+  protected reviewAddress(item: Appointment, useNew: boolean): void {
+    const message = useNew
+      ? `Endereço de ${item.customerName} atualizado.`
+      : `Endereço atual de ${item.customerName} mantido.`;
+    this.save(this.api.reviewAddress(item.number, useNew), message);
   }
 
   protected toggle(outcome: string, checked: boolean): void {

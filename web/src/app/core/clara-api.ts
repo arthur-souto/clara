@@ -69,6 +69,19 @@ export class ClaraApi {
     return this.http.put<void>('/api/appointments/visits', { numbers, result });
   }
 
+  /** A imagem vem pela API, porque um <img> não envia o token. */
+  photo(number: number): Observable<Blob> {
+    return this.http.get(`/api/appointments/${number}/photo`, { responseType: 'blob' });
+  }
+
+  reviewPhoto(number: number, approved: boolean): Observable<void> {
+    return this.http.put<void>(`/api/appointments/${number}/photo-review`, { approved });
+  }
+
+  reviewAddress(number: number, useNew: boolean): Observable<void> {
+    return this.http.put<void>(`/api/appointments/${number}/address-review`, { useNew });
+  }
+
   saveVisitCost(cost: number): Observable<void> {
     return this.http.put<void>('/api/admin/visit-cost', { cost });
   }

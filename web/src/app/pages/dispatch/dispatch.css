@@ -75,3 +75,40 @@ tr.picked {
   border-radius: var(--borderRadiusMedium);
   box-shadow: var(--shadow16);
 }
+
+.problem {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  color: var(--claraToneError);
+  white-space: nowrap;
+}
+
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--spacingHorizontalXL);
+  background: rgb(0 0 0 / 55%);
+}
+
+.viewer .card {
+  max-width: min(720px, 100%);
+  margin: 0;
+}
+
+.viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: 65vh;
+  margin: 0 auto;
+}
+
+.viewer-actions {
+  display: flex;
+  gap: var(--spacingHorizontalS);
+  margin-top: var(--spacingVerticalM);
+}

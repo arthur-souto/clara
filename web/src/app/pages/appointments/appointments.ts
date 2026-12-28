@@ -11,12 +11,14 @@ import { formatDay, OUTCOME_LABELS, OUTCOMES } from '../../core/appointments';
 import { ClaraApi } from '../../core/clara-api';
 import { errorMessage } from '../../core/error-message';
 import { Features } from '../../core/features';
+import { Conversation } from '../../shared/conversation/conversation';
+import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
 import { Pager } from '../../shared/pager/pager';
 
 @Component({
   selector: 'app-appointments',
-  imports: [DatePipe, Icon, Pager],
+  imports: [Conversation, ConversationButton, DatePipe, Icon, Pager],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './appointments.html',
   styleUrl: './appointments.css',
@@ -60,6 +62,7 @@ export class AppointmentsPage {
     computed(() => (this.invalidPeriod() ? undefined : { ...this.filters(), page: this.page() })),
   );
 
+  protected readonly talking = signal<{ number: number; customerName: string } | null>(null);
   protected readonly links = signal<Record<number, string>>({});
   protected readonly copied = signal<number | null>(null);
   protected readonly error = signal('');
