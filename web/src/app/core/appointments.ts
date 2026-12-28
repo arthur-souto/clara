@@ -1,3 +1,4 @@
+import { VisitResult } from './visits';
 import { AppointmentOutcome, Shift } from './clara-api';
 
 export interface Appointment {
@@ -12,6 +13,7 @@ export interface Appointment {
   newShift: Shift | null;
   reason: string | null;
   answeredAt: string | null;
+  tracking?: { rescheduledFrom: number | null; rescheduledTo: number | null; visit: VisitResult | null };
 }
 
 export interface Activity {
@@ -50,6 +52,9 @@ export const MOVEMENT_LABELS = {
   CANCELLED: 'Pediu cancelamento',
   NOT_UNDERSTOOD: 'Resposta não entendida',
   FORWARDED_TO_ATTENDANT: 'Encaminhado a um atendente',
+  CONFIRMATION_SENT: 'Confirmação enviada',
+  REMINDER_SENT: 'Lembrete enviado',
+  NO_ANSWER_MARKED: 'Marcado sem resposta',
 };
 
 export function formatDay(date: string, shift: Shift | null): string {

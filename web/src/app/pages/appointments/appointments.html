@@ -10,6 +10,19 @@
     Buscar
     <input type="search" placeholder="Nome, telefone ou endereço" [value]="search()" (input)="search.set($any($event.target).value)" />
   </label>
+  <label class="field span-2">
+    De
+    <input type="date" [value]="from()" (change)="filterByDate({ de: $any($event.target).value || null })" />
+  </label>
+  <label class="field span-2">
+    Até
+    <input type="date" [value]="to()" (change)="filterByDate({ ate: $any($event.target).value || null })" />
+  </label>
+  @if (from() || to()) {
+    <div class="actions">
+      <fluent-button appearance="subtle" size="small" (click)="filterByDate({ de: null, ate: null })">Limpar datas</fluent-button>
+    </div>
+  }
   <fieldset>
     <legend>Situação</legend>
     @for (item of outcomes; track item.value) {
@@ -22,20 +35,32 @@
       <fluent-button appearance="subtle" size="small" (click)="filterBy([])">Limpar filtro</fluent-button>
     }
   </fieldset>
+  <fieldset>
+    <label>
+      <fluent-checkbox [checked]="hideReplaced()" (change)="setHideReplaced($any($event.target).checked)" />
+      Ocultar o que já virou um novo agendamento
+    </label>
+  </fieldset>
 </div>
+
+@if (invalidPeriod()) {
+  <p class="alert" role="alert">A data inicial não pode ser depois da final.</p>
+}
 
 @if (error()) {
   <p class="alert" role="alert">{{ error() }}</p>
 }
 
-@if (appointments.error()) {
+@if (invalidPeriod()) {
+} @else if (appointments.error()) {
   <p class="alert" role="alert">Não foi possível carregar os agendamentos. Confira se a API está rodando.</p>
 } @else if (!appointments.hasValue()) {
   <p role="status">Carregando…</p>
 } @else {
   <section class="card">
     <h2>Lista</h2>
-    <p role="status">{{ filtered().length }} de {{ appointments.value().length }} agendamentos</p>
+    @let data = appointments.value();
+    <p role="status">{{ data.total }} {{ data.total === 1 ? 'agendamento' : 'agendamentos' }}</p>
     <div class="table-scroll">
       <table>
         <thead>
@@ -48,7 +73,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (item of filtered(); track item.number) {
+          @for (item of data.items; track item.number) {
             <tr>
               <td>{{ formatDay(item.date, item.shift) }}</td>
               <td>{{ item.customerName }}</td>
@@ -82,5 +107,6 @@
         </tbody>
       </table>
     </div>
+    <app-pager [page]="data.page" [total]="data.total" [size]="data.size" (changed)="page.set($event)" />
   </section>
 }

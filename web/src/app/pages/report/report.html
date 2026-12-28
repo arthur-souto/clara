@@ -15,16 +15,56 @@
   </label>
 
   <label class="field span-2">
-    Situação
-    <select formControlName="outcome">
-      <option value="">Todas</option>
-      @for (outcome of outcomes; track outcome.value) {
-        <option [value]="outcome.value">{{ outcome.label }}</option>
-      }
+    Buscar
+    <input type="search" formControlName="q" placeholder="Nome, telefone ou endereço" maxlength="100" />
+  </label>
+
+  <label class="field span-2">
+    Turno
+    <select formControlName="shift">
+      <option value="">Todos</option>
+      <option value="MORNING">Manhã</option>
+      <option value="AFTERNOON">Tarde</option>
     </select>
   </label>
 
+  <label class="field span-2">
+    Canal no bot
+    <select formControlName="linked">
+      <option value="">Todos</option>
+      <option value="true">Com canal vinculado</option>
+      <option value="false">Sem canal vinculado</option>
+    </select>
+  </label>
+
+  <label class="field span-2">
+    Clientes
+    <select formControlName="testCustomer">
+      <option value="">Todos</option>
+      <option value="false">Sem os de teste</option>
+      <option value="true">Só os de teste</option>
+    </select>
+  </label>
+
+  <fieldset>
+    <legend>Situação (nenhuma marcada traz todas)</legend>
+    @for (item of outcomes; track item.value) {
+      <label>
+        <fluent-checkbox [checked]="form.controls.outcome.value.includes(item.value)" (change)="toggleOutcome(item.value, $any($event.target).checked)" />
+        <span class="status" [attr.data-outcome]="item.value">{{ item.label }}</span>
+      </label>
+    }
+  </fieldset>
+
+  <fieldset>
+    <label>
+      <fluent-checkbox [checked]="form.controls.hideReplaced.value" (change)="setHideReplaced($any($event.target).checked)" />
+      Ocultar o que já virou um novo agendamento
+    </label>
+  </fieldset>
+
   <div class="actions">
+    <fluent-button (click)="clear()">Limpar filtros</fluent-button>
     <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
     <button type="submit" hidden></button>
     <fluent-button appearance="primary" type="submit" [attr.disabled]="downloading() ? '' : null">
@@ -51,8 +91,8 @@
       <p>Carregando…</p>
     } @else {
       <p class="note">
-        {{ preview.value().length }} {{ preview.value().length === 1 ? 'agendamento' : 'agendamentos' }} na planilha.
-        @if (preview.value().length > previewLimit) {
+        {{ preview.value().total }} {{ preview.value().total === 1 ? 'agendamento' : 'agendamentos' }} na planilha.
+        @if (preview.value().total > previewLimit) {
           Mostrando os {{ previewLimit }} primeiros.
         }
       </p>
@@ -62,7 +102,7 @@
             <tr><th>Instalação</th><th>Cliente</th><th>Telefone</th><th>Endereço</th><th>Situação</th><th>Nova data</th><th>Motivo</th></tr>
           </thead>
           <tbody>
-            @for (item of preview.value().slice(0, previewLimit); track item.number) {
+            @for (item of preview.value().items; track item.number) {
               <tr>
                 <td>{{ formatDay(item.date, item.shift) }}</td>
                 <td>{{ item.customerName }}</td>

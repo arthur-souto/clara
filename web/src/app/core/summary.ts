@@ -1,23 +1,24 @@
-import { Appointment, OUTCOMES } from './appointments';
+import { AppointmentOutcome } from './clara-api';
+import { OUTCOMES } from './appointments';
 
-export const NEEDS_ATTENTION = ['RESCHEDULE_REQUESTED', 'CANCELLATION_REQUESTED', 'IN_SERVICE'];
-export const WAITING = ['PENDING', 'NO_ANSWER'];
+export const NEEDS_ATTENTION: AppointmentOutcome[] = ['RESCHEDULE_REQUESTED', 'CANCELLATION_REQUESTED', 'IN_SERVICE'];
+export const WAITING: AppointmentOutcome[] = ['PENDING', 'NO_ANSWER'];
 
-/** Indicadores do dashboard. As datas são `AAAA-MM-DD`, comparáveis como texto. */
-export function summarize(appointments: Appointment[], today: string) {
-  const total = appointments.length;
-  const count = (...outcomes: string[]) => appointments.filter((a) => outcomes.includes(a.outcome)).length;
+export type Counts = Record<AppointmentOutcome, number>;
+
+/** Indicadores do dashboard, a partir das contagens feitas no servidor. */
+export function summarize(counts: Counts) {
+  const sum = (outcomes: AppointmentOutcome[]) => outcomes.reduce((total, outcome) => total + counts[outcome], 0);
+  const total = sum(OUTCOMES.map(({ value }) => value));
   const percent = (part: number) => (total ? Math.round((part / total) * 100) : 0);
-  const upcoming = appointments.filter((a) => a.date >= today);
 
   return {
     total,
-    confirmed: count('CONFIRMED'),
-    confirmedPercent: percent(count('CONFIRMED')),
-    waiting: count(...WAITING),
-    upcoming,
-    attention: appointments.filter((a) => NEEDS_ATTENTION.includes(a.outcome)),
-    byOutcome: OUTCOMES.map(({ value, label }) => ({ value, label, count: count(value), percent: percent(count(value)) })),
+    confirmed: counts.CONFIRMED,
+    confirmedPercent: percent(counts.CONFIRMED),
+    waiting: sum(WAITING),
+    attention: sum(NEEDS_ATTENTION),
+    byOutcome: OUTCOMES.map(({ value, label }) => ({ value, label, count: counts[value], percent: percent(counts[value]) })),
   };
 }
 

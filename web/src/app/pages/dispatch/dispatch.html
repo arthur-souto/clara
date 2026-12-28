@@ -1,0 +1,152 @@
+<header class="page-header">
+  <h1>Despacho</h1>
+  <fluent-button (click)="reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
+</header>
+<p>Quem o técnico deve visitar. A lista se atualiza sozinha a cada 30 segundos.</p>
+
+<div class="card form">
+  <h2>Filtros</h2>
+  <label class="field span-2">
+    De
+    <input type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
+  </label>
+  <label class="field span-2">
+    Até
+    <input type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
+  </label>
+  <fieldset>
+    <legend>Situação</legend>
+    @for (item of outcomes; track item.value) {
+      <label>
+        <fluent-checkbox [checked]="selected().has(item.value)" (change)="toggle(item.value, $any($event.target).checked)" />
+        <span class="status" [attr.data-outcome]="item.value">{{ item.label }}</span>
+      </label>
+    }
+    @if (selected().size) {
+      <fluent-button appearance="subtle" size="small" (click)="clearOutcomes()">Limpar filtro</fluent-button>
+    }
+  </fieldset>
+  <div class="actions">
+    <fluent-button (click)="showToday()">Hoje</fluent-button>
+  </div>
+</div>
+
+@if (invalidPeriod()) {
+  <p class="alert" role="alert">A data inicial não pode ser depois da final.</p>
+}
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (failed()) {
+  <p class="alert" role="alert">Não foi possível carregar as visitas. Confira se a API está rodando.</p>
+}
+
+@if (checked().size) {
+  <div class="batch" role="region" aria-label="Registrar várias visitas">
+    <strong>{{ checked().size }} {{ checked().size === 1 ? 'visita marcada' : 'visitas marcadas' }}</strong>
+    <span class="field">
+      <select aria-label="Resultado para as visitas marcadas" (change)="batchResult.set($any($event.target).value)">
+        <option value="" [selected]="!batchResult()">Escolha o resultado</option>
+        @for (result of visitResults; track result.value) {
+          <option [value]="result.value" [selected]="batchResult() === result.value">{{ result.label }}</option>
+        }
+        <option value="CLEAR" [selected]="batchResult() === 'CLEAR'">Desfazer registro</option>
+      </select>
+    </span>
+    <fluent-button appearance="primary" (click)="recordSelected()" [attr.disabled]="!batchResult() || saving() ? '' : null">
+      {{ saving() ? 'Salvando…' : 'Salvar' }}
+    </fluent-button>
+    <fluent-button appearance="subtle" (click)="clearChecked()">Cancelar</fluent-button>
+  </div>
+}
+
+@if (feedback()) {
+  <p class="toast" role="status"><app-icon name="check" />{{ feedback() }}</p>
+}
+
+@if (!invalidPeriod()) {
+  @for (group of groups; track group.decision) {
+    <section class="card">
+      @if (group.hidden()) {
+        <h2>{{ group.title }} (0)</h2>
+        <p>Fora do filtro de situação.</p>
+      } @else if (group.result.hasValue()) {
+        @let data = group.result.value();
+        <h2>{{ group.title }} ({{ data.total }})</h2>
+        @if (data.items.length) {
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th class="pick">
+                    @let pickable = eligible(data.items);
+                    @if (pickable.length) {
+                      <fluent-checkbox aria-label="Marcar todas desta lista" [checked]="allChecked(pickable)" (change)="check(pickable, $any($event.target).checked)" />
+                    }
+                  </th>
+                  <th>Instalação</th><th>Cliente</th><th>Endereço</th><th>Situação</th><th>Observação</th><th>Visita</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of data.items; track item.number) {
+                  <tr [class.picked]="checked().has(item.number)">
+                    <td class="pick">
+                      @if (item.date <= today()) {
+                        <fluent-checkbox [attr.aria-label]="'Marcar a visita de ' + item.customerName" [checked]="checked().has(item.number)" (change)="check([item.number], $any($event.target).checked)" />
+                      }
+                    </td>
+                    <td class="when">{{ formatDay(item.date, item.shift) }}</td>
+                    <td>
+                      {{ item.customerName }}
+                      <a class="sub" [href]="'tel:' + item.phone">{{ item.phone }}</a>
+                    </td>
+                    <td>{{ item.address }}</td>
+                    <td>
+                      <span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span>
+                      @if (item.answeredAt) {
+                        <span class="sub">{{ item.answeredAt | date: 'dd/MM HH:mm' }}</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.newDate) {
+                        Nova data: {{ formatDay(item.newDate, item.newShift) }}
+                      }
+                      @if (item.reason) {
+                        <span class="sub">{{ item.reason }}</span>
+                      }
+                      @if (!item.newDate && !item.reason) {
+                        —
+                      }
+                    </td>
+                    <td>
+                      @if (item.date <= today()) {
+                        <span class="field visit" [attr.data-visit]="item.tracking?.visit ? (item.tracking?.visit === 'DONE' ? 'done' : 'lost') : null">
+                          <select [attr.aria-label]="'Resultado da visita de ' + item.customerName" [disabled]="saving()" (change)="recordVisit(item, $any($event.target).value)">
+                            <option value="" [selected]="!item.tracking?.visit">A registrar</option>
+                            @for (result of visitResults; track result.value) {
+                              <option [value]="result.value" [selected]="item.tracking?.visit === result.value">{{ result.label }}</option>
+                            }
+                          </select>
+                        </span>
+                      } @else {
+                        —
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p>{{ data.total ? 'Nada nesta página.' : group.empty }}</p>
+        }
+        <app-pager [page]="data.page" [total]="data.total" [size]="data.size" (changed)="group.page.set($event)" />
+      } @else if (!group.result.error()) {
+        <h2>{{ group.title }}</h2>
+        <p role="status">Carregando…</p>
+      }
+    </section>
+  }
+}

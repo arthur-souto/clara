@@ -1,13 +1,16 @@
 import '@fluentui/web-components/button/define.js';
 import '@fluentui/web-components/checkbox/define.js';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, ElementRef, inject, signal } from '@angular/core';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, ElementRef, inject, linkedSignal, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { debounceTime, firstValueFrom } from 'rxjs';
 import { CurrentUser } from '../../core/current-user';
 import { errorMessage } from '../../core/error-message';
+import { Page } from '../../core/page';
 import { Account, ImportProblem, ImportResult, UsersApi } from '../../core/users-api';
 import { Icon } from '../../shared/icon/icon';
+import { Pager } from '../../shared/pager/pager';
 
 const MIN_PASSWORD = 12;
 
@@ -29,7 +32,7 @@ type Flag = 'admin' | 'testUser' | 'active';
 
 @Component({
   selector: 'app-admin',
-  imports: [Icon, ReactiveFormsModule],
+  imports: [Icon, Pager, ReactiveFormsModule],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './admin.html',
   styleUrl: './admin.css',
@@ -38,18 +41,21 @@ export class AdminPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly api = inject(UsersApi);
   protected readonly me = inject(CurrentUser);
-  protected readonly users = httpResource<Account[]>(() => '/api/admin/users');
-
   protected readonly search = signal('');
   protected readonly onlyTest = signal(false);
-  protected readonly rows = computed(() => {
-    const text = this.search().trim().toLocaleLowerCase('pt-BR');
-    return (this.users.hasValue() ? this.users.value() : []).filter(
-      (user) =>
-        (!this.onlyTest() || user.testUser) &&
-        `${user.name} ${user.email}`.toLocaleLowerCase('pt-BR').includes(text),
-    );
+  /** Espera a digitação parar antes de consultar o servidor. */
+  private readonly text = toSignal(toObservable(this.search).pipe(debounceTime(300)), { initialValue: '' });
+  /** Volta à primeira página quando um filtro muda. */
+  protected readonly page = linkedSignal(() => {
+    this.text();
+    this.onlyTest();
+    return 0;
   });
+  protected readonly users = httpResource<Page<Account>>(() => ({
+    url: '/api/admin/users',
+    params: { q: this.text().trim(), onlyTest: this.onlyTest(), page: this.page() },
+  }));
+  protected readonly rows = computed(() => (this.users.hasValue() ? this.users.value().items : []));
 
   protected readonly flags: { name: Flag; label: string }[] = [
     { name: 'admin', label: 'Administrador' },

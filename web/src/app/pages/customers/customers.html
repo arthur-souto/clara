@@ -174,5 +174,9 @@
         </tbody>
       </table>
     </div>
+    @if (customers.hasValue()) {
+      @let data = customers.value();
+      <app-pager [page]="data.page" [total]="data.total" [size]="data.size" (changed)="page.set($event)" />
+    }
   }
 </section>

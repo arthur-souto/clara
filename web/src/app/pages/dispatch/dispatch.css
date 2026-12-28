@@ -1,0 +1,77 @@
+.visit {
+  min-width: 230px;
+}
+
+.when {
+  white-space: nowrap;
+}
+
+/* A segunda linha de uma célula. */
+.sub {
+  display: block;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+}
+
+td > span.sub:last-child {
+  white-space: normal;
+}
+
+.visit[data-visit] select {
+  border-left: var(--claraAccentBar) solid var(--tone);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.visit[data-visit='done'] {
+  --tone: var(--colorStatusSuccessForeground1);
+}
+
+.visit[data-visit='lost'] {
+  --tone: var(--claraToneError);
+}
+
+.pick {
+  width: 1%;
+}
+
+tr.picked {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+/* Fica à vista enquanto se marcam linhas mais abaixo. */
+.batch {
+  position: sticky;
+  top: var(--spacingVerticalS);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalM);
+  margin-top: var(--spacingVerticalL);
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  background: var(--colorNeutralBackground1);
+  border: var(--strokeWidthThin) solid var(--colorNeutralForeground1);
+  border-radius: var(--borderRadiusLarge);
+  box-shadow: var(--shadow8);
+}
+
+.batch .field {
+  min-width: 260px;
+}
+
+.toast {
+  position: fixed;
+  right: var(--spacingHorizontalXL);
+  bottom: var(--spacingVerticalXL);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  background: var(--colorNeutralForeground1);
+  color: var(--colorNeutralBackground1);
+  border-radius: var(--borderRadiusMedium);
+  box-shadow: var(--shadow16);
+}

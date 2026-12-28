@@ -3,17 +3,17 @@
   <fluent-button (click)="reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
 </header>
 
-@if (appointments.error() || activities.error()) {
+@if (counts.error() || upcoming.error() || attention.error() || activities.error()) {
   <p class="alert" role="alert">Não foi possível carregar os dados. Confira se a API está rodando e tente atualizar.</p>
 }
 
-@if (appointments.isLoading() && !summary()) {
+@if (counts.isLoading() && !summary()) {
   <p role="status">Carregando…</p>
 }
 
 @if (summary(); as data) {
   <ul class="indicators">
-    <li><a routerLink="/agendamentos"><span class="label"><app-icon name="calendarDays" />Agendamentos</span><strong>{{ data.total }}</strong></a></li>
+    <li><a routerLink="/agendamentos" [queryParams]="filters.all"><span class="label"><app-icon name="calendarDays" />Agendamentos</span><strong>{{ data.total }}</strong></a></li>
     <li data-outcome="CONFIRMED">
       <a routerLink="/agendamentos" [queryParams]="filters.confirmed">
         <span class="label"><app-icon name="calendarCheck" />Confirmados</span><strong>{{ data.confirmed }}</strong><small>{{ data.confirmedPercent }}% do total</small>
@@ -26,7 +26,7 @@
     </li>
     <li data-outcome="RESCHEDULE_REQUESTED">
       <a routerLink="/agendamentos" [queryParams]="filters.attention">
-        <span class="label"><app-icon name="triangleAlert" />Precisam de atenção</span><strong>{{ data.attention.length }}</strong>
+        <span class="label"><app-icon name="triangleAlert" />Precisam de atenção</span><strong>{{ data.attention }}</strong>
       </a>
     </li>
   </ul>
@@ -36,7 +36,7 @@
     <ul class="bars">
       @for (item of data.byOutcome; track item.label) {
         <li [attr.data-outcome]="item.value">
-          <a routerLink="/agendamentos" [queryParams]="{ situacao: item.value }">{{ item.label }}</a>
+          <a routerLink="/agendamentos" [queryParams]="{ situacao: item.value, reagendados: 'ocultar' }">{{ item.label }}</a>
           <span class="track" aria-hidden="true"><span class="bar" [style.width.%]="item.percent"></span></span>
           <span class="count">{{ item.count }}</span>
         </li>
@@ -46,14 +46,15 @@
 
   <section class="card">
     <h2>Precisam de atenção</h2>
-    @if (data.attention.length) {
+    @if (attention.hasValue() && attention.value().total) {
+      @let list = attention.value();
       <div class="table-scroll">
         <table>
           <thead>
             <tr><th>Cliente</th><th>Telefone</th><th>Instalação</th><th>Situação</th><th>Nova data</th><th>Motivo</th></tr>
           </thead>
           <tbody>
-            @for (item of data.attention; track item.number) {
+            @for (item of list.items; track item.number) {
               <tr>
                 <td>{{ item.customerName }}</td>
                 <td>{{ item.phone }}</td>
@@ -66,21 +67,22 @@
           </tbody>
         </table>
       </div>
-    } @else {
+      <app-pager [page]="list.page" [total]="list.total" [size]="list.size" (changed)="attentionPage.set($event)" />
+    } @else if (attention.hasValue()) {
       <p>Nada pendente.</p>
     }
   </section>
 
   <section class="card">
     <h2>Próximas instalações</h2>
-    @if (data.upcoming.length) {
+    @if (upcoming.hasValue() && upcoming.value().items.length) {
       <div class="table-scroll">
         <table>
           <thead>
             <tr><th>Instalação</th><th>Cliente</th><th>Endereço</th><th>Situação</th></tr>
           </thead>
           <tbody>
-            @for (item of data.upcoming.slice(0, 8); track item.number) {
+            @for (item of upcoming.value().items; track item.number) {
               <tr>
                 <td>{{ formatDay(item.date, item.shift) }}</td>
                 <td>{{ item.customerName }}</td>
@@ -91,7 +93,7 @@
           </tbody>
         </table>
       </div>
-    } @else {
+    } @else if (upcoming.hasValue()) {
       <p>Nenhuma instalação a partir de hoje.</p>
     }
   </section>
@@ -106,7 +108,7 @@
           <tr><th>Quando</th><th>Cliente</th><th>O que aconteceu</th></tr>
         </thead>
         <tbody>
-          @for (item of activities.value(); track $index) {
+          @for (item of activities.value().items; track $index) {
             <tr>
               <td>{{ item.at | date: 'dd/MM/yyyy HH:mm' }}</td>
               <td>{{ item.customerName }}</td>
