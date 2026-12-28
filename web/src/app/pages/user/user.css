@@ -1,12 +1,5 @@
 .card {
-  max-width: var(--claraFormWidth);
   margin-bottom: var(--spacingVerticalL);
-}
-
-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacingVerticalM);
 }
 
 .photo {
@@ -38,10 +31,4 @@ form {
 .note {
   color: var(--colorNeutralForeground3);
   font-weight: var(--fontWeightRegular);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacingHorizontalS);
 }

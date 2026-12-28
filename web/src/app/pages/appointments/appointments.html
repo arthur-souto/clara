@@ -4,6 +4,8 @@
 </header>
 
 <div class="card form">
+  <h2>Filtros</h2>
+
   <label class="field">
     Buscar
     <input type="search" placeholder="Nome, telefone ou endereço" [value]="search()" (input)="search.set($any($event.target).value)" />
@@ -32,6 +34,7 @@
   <p role="status">Carregando…</p>
 } @else {
   <section class="card">
+    <h2>Lista</h2>
     <p role="status">{{ filtered().length }} de {{ appointments.value().length }} agendamentos</p>
     <div class="table-scroll">
       <table>

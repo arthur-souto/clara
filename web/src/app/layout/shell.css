@@ -188,3 +188,22 @@ main {
     padding: var(--spacingVerticalL) var(--spacingHorizontalM);
   }
 }
+
+/* O menu desliza ao abrir e fechar, e o conteúdo acompanha. */
+@media (prefers-reduced-motion: no-preference) {
+  nav {
+    transition:
+      margin-left var(--durationGentle) var(--curveDecelerateMin),
+      display var(--durationGentle) allow-discrete;
+  }
+
+  nav[hidden] {
+    margin-left: calc(-1 * var(--claraSidebarWidth));
+  }
+
+  @starting-style {
+    nav:not([hidden]) {
+      margin-left: calc(-1 * var(--claraSidebarWidth));
+    }
+  }
+}

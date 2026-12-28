@@ -1,0 +1,93 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--spacingHorizontalL);
+}
+
+.tools,
+.tags,
+.flags,
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+}
+
+.note {
+  color: var(--colorNeutralForeground3);
+}
+
+.flags {
+  gap: var(--spacingHorizontalXL);
+}
+
+.flags label,
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  cursor: pointer;
+}
+
+.filters {
+  align-items: flex-end;
+  gap: var(--spacingHorizontalXL);
+  margin-bottom: var(--spacingVerticalM);
+}
+
+.search {
+  flex: 1;
+  min-width: var(--claraSidebarWidth);
+}
+
+.check {
+  height: var(--claraControlHeight);
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+/* O texto sempre acompanha a cor. */
+.tag {
+  padding: 0 var(--spacingHorizontalS);
+  border: var(--strokeWidthThin) solid currentColor;
+  border-radius: var(--borderRadiusMedium);
+  font-size: var(--fontSizeBase200);
+  white-space: nowrap;
+}
+
+.tag.admin {
+  color: var(--colorNeutralForeground1);
+}
+
+.tag.test {
+  color: var(--claraToneReschedule);
+}
+
+.tag.active {
+  color: var(--claraToneConfirmed);
+}
+
+.tag.inactive {
+  color: var(--claraToneCancellation);
+}
+
+fluent-button.danger {
+  color: var(--claraToneError);
+  border-color: var(--claraToneError);
+}
+
+.passwords {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacingVerticalXS) var(--spacingHorizontalXL);
+  overflow-x: auto;
+}
+
+dd {
+  margin: 0;
+}

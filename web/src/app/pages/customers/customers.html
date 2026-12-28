@@ -1,0 +1,178 @@
+<div class="head">
+  <div>
+    <h1>Clientes</h1>
+    <p>Quem recebe as mensagens sobre agendamentos.</p>
+  </div>
+  <div class="tools">
+    <fluent-button (click)="download()" [attr.disabled]="busy() ? '' : null">
+      <app-icon slot="start" name="download" />
+      Exportar Excel
+    </fluent-button>
+    <input #file type="file" accept=".xlsx" hidden (change)="upload($event)" />
+    <fluent-button (click)="file.click()" [attr.disabled]="busy() ? '' : null">
+      <app-icon slot="start" name="upload" />
+      Importar Excel
+    </fluent-button>
+    <fluent-button appearance="primary" (click)="open('new')">
+      <app-icon slot="start" name="userPlus" />
+      Novo cliente
+    </fluent-button>
+  </div>
+</div>
+
+<p class="note">
+  Para importar, use o arquivo exportado como modelo: o telefone identifica o cliente. Telefones novos são cadastrados e os
+  existentes, atualizados. Ninguém é excluído. Os marcadores são só uma identificação e não mudam o comportamento do bot.
+</p>
+
+@if (message()) {
+  <p role="status">{{ message() }}</p>
+}
+@if (error()) {
+  <div class="alert" role="alert">
+    {{ error() }}
+    @if (problems().length) {
+      <ul>
+        @for (problem of problems(); track $index) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+
+@if (editing(); as target) {
+  <form class="card form" animate.enter="reveal" animate.leave="conceal" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <h2>{{ target === 'new' ? 'Novo cliente' : 'Editar cliente' }}</h2>
+    <label class="field span-2">
+      Nome
+      <input formControlName="name" placeholder="Ex.: Maria da Silva" maxlength="120" autocomplete="off" [attr.aria-invalid]="invalid('name')" />
+      @if (invalid('name')) {
+        <span class="hint">Informe o nome.</span>
+      }
+    </label>
+    <label class="field span-1">
+      Telefone
+      <input type="tel" formControlName="phone" placeholder="Ex.: 51 99999-0000" maxlength="20" autocomplete="off" [attr.aria-invalid]="invalid('phone')" />
+      @if (invalid('phone')) {
+        <span class="hint">Informe o telefone.</span>
+      }
+    </label>
+    <label class="field span-3">
+      Endereço
+      <input formControlName="address" placeholder="Rua, número, bairro e cidade" maxlength="255" autocomplete="off" [attr.aria-invalid]="invalid('address')" />
+      @if (invalid('address')) {
+        <span class="hint">Informe o endereço.</span>
+      }
+    </label>
+    <div class="flags">
+      @for (flag of flags; track flag.name) {
+        <label>
+          <fluent-checkbox
+            [attr.data-flag]="flag.name"
+            [checked]="form.controls[flag.name].value"
+            (change)="toggle(flag.name, $any($event.target).checked)"
+          />
+          {{ flag.label }}
+        </label>
+      }
+    </div>
+    <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+    <button type="submit" hidden></button>
+    <div class="actions">
+      <fluent-button (click)="editing.set(null)">Cancelar</fluent-button>
+      <fluent-button appearance="primary" type="submit" [attr.disabled]="busy() ? '' : null">Salvar</fluent-button>
+    </div>
+  </form>
+}
+
+<section class="card">
+  <h2>Clientes</h2>
+  <div class="filters">
+    <label class="field search">
+      Buscar
+      <input type="search" placeholder="Nome, telefone ou endereço" (input)="search.set($any($event.target).value)" />
+    </label>
+    <label class="check">
+      <fluent-checkbox data-filter="messaged" (change)="onlyMessaged.set($any($event.target).checked)" />
+      Só quem recebeu mensagem
+    </label>
+    <label class="check">
+      <fluent-checkbox data-filter="test" (change)="onlyTest.set($any($event.target).checked)" />
+      Só clientes de teste
+    </label>
+  </div>
+
+  @if (customers.error()) {
+    <p class="alert" role="alert">Não foi possível carregar os clientes.</p>
+  } @else {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Telefone</th>
+            <th>Endereço</th>
+            <th>Telegram</th>
+            <th>Marcadores</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (customer of rows(); track customer.id) {
+            <tr>
+              <td>{{ customer.name }}</td>
+              <td>{{ customer.phone }}</td>
+              <td>{{ customer.address }}</td>
+              <td>
+                @if (customer.messaged) {
+                  <span class="tag active">Recebeu</span>
+                  @if (customer.lastMessageAt) {
+                    <span class="note"> {{ customer.lastMessageAt | date: 'dd/MM/yyyy' }}</span>
+                  }
+                } @else {
+                  <span class="note">Ainda não</span>
+                }
+              </td>
+              <td>
+                <span class="tags">
+                  @if (customer.testCustomer) {
+                    <span class="tag test">Teste</span>
+                  }
+                  @if (customer.doNotContact) {
+                    <span class="tag inactive">Não contatar</span>
+                  }
+                </span>
+              </td>
+              <td>
+                @if (removing() === customer.id) {
+                  <span class="tools">
+                    <span class="hint">
+                      Apaga também {{ customer.installations }}
+                      {{ customer.installations === 1 ? 'agendamento' : 'agendamentos' }} e o histórico.
+                    </span>
+                    <fluent-button class="danger" size="small" (click)="remove(customer)">Confirmar exclusão</fluent-button>
+                    <fluent-button size="small" (click)="removing.set(0)">Cancelar</fluent-button>
+                  </span>
+                } @else {
+                  <span class="tools">
+                    <fluent-button size="small" icon-only title="Editar" [attr.aria-label]="'Editar ' + customer.name" (click)="open(customer)">
+                      <app-icon name="pencil" />
+                    </fluent-button>
+                    <fluent-button size="small" icon-only title="Excluir" [attr.aria-label]="'Excluir ' + customer.name" (click)="removing.set(customer.id)">
+                      <app-icon name="trash" />
+                    </fluent-button>
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6">{{ customers.isLoading() ? 'Carregando…' : 'Nenhum cliente encontrado.' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

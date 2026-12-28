@@ -1,0 +1,175 @@
+<div class="head">
+  <div>
+    <h1>Usuários</h1>
+    <p>Quem pode entrar no painel.</p>
+  </div>
+  <div class="tools">
+    <fluent-button (click)="download()" [attr.disabled]="busy() ? '' : null">
+      <app-icon slot="start" name="download" />
+      Exportar Excel
+    </fluent-button>
+    <input #file type="file" accept=".xlsx" hidden (change)="upload($event)" />
+    <fluent-button (click)="file.click()" [attr.disabled]="busy() ? '' : null">
+      <app-icon slot="start" name="upload" />
+      Importar Excel
+    </fluent-button>
+    <fluent-button appearance="primary" (click)="open('new')">
+      <app-icon slot="start" name="userPlus" />
+      Novo usuário
+    </fluent-button>
+  </div>
+</div>
+
+<p class="note">
+  Para importar, use o arquivo exportado como modelo: e-mails novos são cadastrados e os existentes, atualizados. Ninguém é
+  excluído. Deixe a senha vazia para gerar uma.
+</p>
+
+@if (message()) {
+  <p role="status">{{ message() }}</p>
+}
+@if (error()) {
+  <div class="alert" role="alert">
+    {{ error() }}
+    @if (problems().length) {
+      <ul>
+        @for (problem of problems(); track $index) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    }
+  </div>
+}
+
+@if (passwords().length) {
+  <section animate.enter="reveal" animate.leave="conceal" class="card">
+    <h2>Senhas geradas</h2>
+    <p>Anote agora: elas não podem ser mostradas de novo.</p>
+    <dl class="passwords">
+      @for (item of passwords(); track item.email) {
+        <dt>{{ item.email }}</dt>
+        <dd><code>{{ item.password }}</code></dd>
+      }
+    </dl>
+  </section>
+}
+
+@if (editing(); as target) {
+  <form class="card form" animate.enter="reveal" animate.leave="conceal" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <h2>{{ target === 'new' ? 'Novo usuário' : 'Editar usuário' }}</h2>
+    <label class="field span-2">
+      Nome
+      <input formControlName="name" placeholder="Ex.: Maria da Silva" maxlength="120" autocomplete="off" [attr.aria-invalid]="invalid('name')" />
+      @if (invalid('name')) {
+        <span class="hint">Informe o nome.</span>
+      }
+    </label>
+    <label class="field span-2">
+      E-mail
+      <input type="email" formControlName="email" placeholder="nome@empresa.com" autocomplete="off" [attr.aria-invalid]="invalid('email')" />
+      @if (invalid('email')) {
+        <span class="hint">Informe um e-mail válido.</span>
+      }
+    </label>
+    <label class="field span-2">
+      {{ target === 'new' ? 'Senha' : 'Nova senha (opcional)' }}
+      <input type="password" formControlName="password" [placeholder]="target === 'new' ? 'Pelo menos 12 caracteres' : 'Deixe em branco para manter a atual'" maxlength="72" autocomplete="new-password" [attr.aria-invalid]="invalid('password')" />
+      @if (invalid('password')) {
+        <span class="hint">Use pelo menos 12 caracteres.</span>
+      }
+    </label>
+    <div class="flags">
+      @for (flag of flags; track flag.name) {
+        <label>
+          <fluent-checkbox
+            [attr.data-flag]="flag.name"
+            [checked]="form.controls[flag.name].value"
+            (change)="toggle(flag.name, $any($event.target).checked)"
+          />
+          {{ flag.label }}
+        </label>
+      }
+    </div>
+    <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+    <button type="submit" hidden></button>
+    <div class="actions">
+      <fluent-button (click)="editing.set(null)">Cancelar</fluent-button>
+      <fluent-button appearance="primary" type="submit" [attr.disabled]="busy() ? '' : null">Salvar</fluent-button>
+    </div>
+  </form>
+}
+
+<section class="card">
+  <h2>Usuários</h2>
+  <div class="filters">
+    <label class="field search">
+      Buscar
+      <input type="search" placeholder="Nome ou e-mail" (input)="search.set($any($event.target).value)" />
+    </label>
+    <label class="check">
+      <fluent-checkbox (change)="onlyTest.set($any($event.target).checked)" />
+      Só usuários de teste
+    </label>
+  </div>
+
+  @if (users.error()) {
+    <p class="alert" role="alert">Não foi possível carregar os usuários.</p>
+  } @else {
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>E-mail</th>
+            <th>Marcadores</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (user of rows(); track user.id) {
+            <tr>
+              <td>{{ user.name }}</td>
+              <td>{{ user.email }}</td>
+              <td>
+                <span class="tags">
+                  @if (user.admin) {
+                    <span class="tag admin">Administrador</span>
+                  }
+                  @if (user.testUser) {
+                    <span class="tag test">Teste</span>
+                  }
+                  <span class="tag" [class.active]="user.active" [class.inactive]="!user.active">
+                    {{ user.active ? 'Ativo' : 'Inativo' }}
+                  </span>
+                </span>
+              </td>
+              <td>
+                @if (user.id === me.value()?.id) {
+                  <span class="note">Sua conta (altere em Usuário)</span>
+                } @else if (removing() === user.id) {
+                  <span class="tools">
+                    <fluent-button class="danger" size="small" (click)="remove(user)">Confirmar exclusão</fluent-button>
+                    <fluent-button size="small" (click)="removing.set('')">Cancelar</fluent-button>
+                  </span>
+                } @else {
+                  <span class="tools">
+                    <fluent-button size="small" icon-only title="Editar" [attr.aria-label]="'Editar ' + user.name" (click)="open(user)">
+                      <app-icon name="pencil" />
+                    </fluent-button>
+                    <fluent-button size="small" icon-only title="Excluir" [attr.aria-label]="'Excluir ' + user.name" (click)="removing.set(user.id)">
+                      <app-icon name="trash" />
+                    </fluent-button>
+                  </span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4">{{ users.isLoading() ? 'Carregando…' : 'Nenhum usuário encontrado.' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

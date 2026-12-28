@@ -15,6 +15,12 @@ import triangleAlert from 'lucide-static/icons/triangle-alert.svg';
 import logOut from 'lucide-static/icons/log-out.svg';
 import userRound from 'lucide-static/icons/user-round.svg';
 import imageUp from 'lucide-static/icons/image-up.svg';
+import upload from 'lucide-static/icons/upload.svg';
+import userPlus from 'lucide-static/icons/user-plus.svg';
+import pencil from 'lucide-static/icons/pencil.svg';
+import trash from 'lucide-static/icons/trash-2.svg';
+import shield from 'lucide-static/icons/shield.svg';
+import contact from 'lucide-static/icons/contact.svg';
 
 export const ICONS = {
   layoutDashboard,
@@ -34,6 +40,12 @@ export const ICONS = {
   logOut,
   userRound,
   imageUp,
+  upload,
+  userPlus,
+  pencil,
+  trash,
+  shield,
+  contact,
 } as const;
 
 export type IconName = keyof typeof ICONS;

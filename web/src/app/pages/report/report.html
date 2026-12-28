@@ -2,17 +2,19 @@
 <p>Baixa os agendamentos em planilha. Sem filtros, vêm todos.</p>
 
 <form class="card form" [formGroup]="form" (ngSubmit)="submit()">
-  <label class="field">
+  <h2>Filtros</h2>
+
+  <label class="field span-2">
     De
     <input type="date" formControlName="from" />
   </label>
 
-  <label class="field">
+  <label class="field span-2">
     Até
     <input type="date" formControlName="to" />
   </label>
 
-  <label class="field">
+  <label class="field span-2">
     Situação
     <select formControlName="outcome">
       <option value="">Todas</option>

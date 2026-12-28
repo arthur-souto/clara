@@ -14,6 +14,7 @@ interface Item {
   label: string;
   icon: IconName;
   devOnly?: boolean;
+  adminOnly?: boolean;
 }
 
 const SECTIONS: { title: string; items: Item[] }[] = [
@@ -26,6 +27,13 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     ],
   },
   { title: 'Dados', items: [{ path: '/relatorios', label: 'Relatório', icon: 'fileSpreadsheet' }] },
+  {
+    title: 'Administrador',
+    items: [
+      { path: '/administrador', label: 'Usuários', icon: 'shield', adminOnly: true },
+      { path: '/administrador/clientes', label: 'Clientes', icon: 'contact', adminOnly: true },
+    ],
+  },
   { title: 'Conta', items: [{ path: '/usuario', label: 'Usuário', icon: 'userRound' }] },
 ];
 
@@ -64,8 +72,10 @@ export class Shell {
   protected readonly sections = computed(() =>
     SECTIONS.map(({ title, items }) => ({
       title,
-      items: items.filter((item) => !item.devOnly || this.devEndpoints()),
-    })),
+      items: items.filter(
+        (item) => (!item.devOnly || this.devEndpoints()) && (!item.adminOnly || this.user.value()?.admin),
+      ),
+    })).filter((section) => section.items.length),
   );
 
   protected readonly current = computed(

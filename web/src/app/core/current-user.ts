@@ -6,6 +6,7 @@ export interface User {
   name: string;
   email: string;
   hasPhoto: boolean;
+  admin: boolean;
 }
 
 /** Quem está logado. Fornecido pela casca, para o cabeçalho e a tela de usuário usarem a mesma resposta. */

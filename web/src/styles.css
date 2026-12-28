@@ -120,10 +120,51 @@ tbody tr:hover {
   background: var(--tone);
 }
 
+/*
+ * Todo formulário usa a mesma grade de seis colunas e ocupa a largura inteira.
+ * Sem classe de largura, o item toma a linha; em telas estreitas, todos tomam.
+ */
 .form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: start;
   gap: var(--spacingVerticalL) var(--spacingHorizontalL);
+}
+
+.form > * {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .form > .span-1 {
+    grid-column: span 1;
+  }
+
+  .form > .span-2 {
+    grid-column: span 2;
+  }
+
+  .form > .span-3 {
+    grid-column: span 3;
+  }
+
+  .form > .span-4 {
+    grid-column: span 4;
+  }
+}
+
+.card.form > h2:first-child {
+  margin-bottom: 0;
+}
+
+/* Rodapé do formulário: os botões ficam sempre no mesmo lugar. */
+.form > .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacingHorizontalS);
+  padding-top: var(--spacingVerticalM);
+  border-top: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
 }
 
 .field {
@@ -131,11 +172,6 @@ tbody tr:hover {
   flex-direction: column;
   gap: var(--spacingVerticalXS);
   font-weight: var(--fontWeightSemibold);
-}
-
-.field.wide,
-.actions {
-  grid-column: 1 / -1;
 }
 
 .field input,
@@ -242,4 +278,106 @@ fluent-button[size='small'] {
 fluent-button[icon-only] {
   width: var(--spacingVerticalXXXL);
   padding: 0;
+}
+
+/*
+ * Movimento. Tudo aqui é só para quem não pediu menos animação no sistema.
+ * Os tempos e as curvas vêm do token.css.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    /* Permite animar até a altura natural de um bloco. */
+    interpolate-size: allow-keywords;
+  }
+
+  main {
+    scroll-behavior: smooth;
+  }
+
+  /* Troca de tela. */
+  router-outlet + * {
+    display: block;
+    animation: rise var(--durationSlow) var(--curveDecelerateMid) backwards;
+  }
+
+  /* Formulários e blocos que abrem e fecham: empurram o conteúdo aos poucos, em vez de pular. */
+  .reveal {
+    overflow: hidden;
+    animation: unfold var(--durationSlower) var(--curveDecelerateMin);
+  }
+
+  .conceal {
+    overflow: hidden;
+    pointer-events: none;
+    animation: fold var(--durationNormal) var(--curveEasyEase) forwards;
+  }
+
+  /* Mensagens, avisos e erros. */
+  .alert,
+  [role='status'],
+  .hint,
+  [role='listbox']:not([hidden]),
+  td > .tools:has(.danger) {
+    animation: drop var(--durationGentle) var(--curveDecelerateMid) backwards;
+  }
+
+  /* Linhas que chegam depois de carregar, filtrar ou cadastrar. */
+  tbody tr {
+    animation: fade var(--durationSlow) var(--curveDecelerateMid) backwards;
+    transition: background-color var(--durationFast);
+  }
+
+  .field input,
+  .field select {
+    transition:
+      border-color var(--durationFast),
+      outline-color var(--durationFast);
+  }
+
+  a {
+    transition:
+      background-color var(--durationFast),
+      border-color var(--durationFast),
+      color var(--durationFast);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--claraMotionShift));
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--claraMotionShift)));
+  }
+}
+
+@keyframes unfold {
+  from {
+    height: 0;
+    margin-top: 0;
+    padding-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes fold {
+  to {
+    height: 0;
+    margin-top: 0;
+    padding-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+  }
 }

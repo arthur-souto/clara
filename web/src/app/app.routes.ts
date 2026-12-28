@@ -1,13 +1,10 @@
 import { Routes } from '@angular/router';
+import { adminOnly } from './core/admin-only';
 import { signedIn } from './core/auth';
 import { devOnly } from './core/features';
 import { Shell } from './layout/shell';
-import { AppointmentsPage } from './pages/appointments/appointments';
 import { Dashboard } from './pages/dashboard/dashboard';
 import { LoginPage } from './pages/login/login';
-import { NewInstallationPage } from './pages/new-installation/new-installation';
-import { ReportPage } from './pages/report/report';
-import { UserPage } from './pages/user/user';
 
 export const routes: Routes = [
   { path: 'login', component: LoginPage, title: 'Entrar · Clara' },
@@ -17,15 +14,23 @@ export const routes: Routes = [
     canActivate: [signedIn],
     children: [
       { path: '', component: Dashboard, title: 'Dashboard · Clara' },
-      { path: 'agendamentos', component: AppointmentsPage, title: 'Agendamentos · Clara' },
+      { path: 'agendamentos', loadComponent: () => import('./pages/appointments/appointments').then((m) => m.AppointmentsPage), title: 'Agendamentos · Clara' },
       {
         path: 'instalacoes/nova',
-        component: NewInstallationPage,
+        loadComponent: () =>
+          import('./pages/new-installation/new-installation').then((m) => m.NewInstallationPage),
         canMatch: [devOnly],
         title: 'Nova instalação · Clara',
       },
-      { path: 'usuario', component: UserPage, title: 'Usuário · Clara' },
-      { path: 'relatorios', component: ReportPage, title: 'Relatório · Clara' },
+      { path: 'administrador', loadComponent: () => import('./pages/admin/admin').then((m) => m.AdminPage), canActivate: [adminOnly], title: 'Administrador · Clara' },
+      {
+        path: 'administrador/clientes',
+        loadComponent: () => import('./pages/customers/customers').then((m) => m.CustomersPage),
+        canActivate: [adminOnly],
+        title: 'Clientes · Clara',
+      },
+      { path: 'usuario', loadComponent: () => import('./pages/user/user').then((m) => m.UserPage), title: 'Usuário · Clara' },
+      { path: 'relatorios', loadComponent: () => import('./pages/report/report').then((m) => m.ReportPage), title: 'Relatório · Clara' },
     ],
   },
   { path: '**', redirectTo: '' },

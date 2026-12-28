@@ -13,11 +13,12 @@
   --claraAccentBar: 3px;
   --claraLoginWidth: 360px;
   --claraAvatarLarge: 96px;
-  --claraFormWidth: 640px;
   --claraLoginLogoHeight: 56px;
   /* Foto do lado preto do login: coloque o arquivo em web/public/ e use url('/login.jpg'). */
   --claraLoginImage: none;
   --claraLoginShade: rgba(0, 0, 0, 0.55);
+  /* Deslocamento das entradas animadas. */
+  --claraMotionShift: 8px;
   --claraStatusMarker: 8px;
   --claraIconSize: 18px;
   --claraIconStroke: 1.75;
