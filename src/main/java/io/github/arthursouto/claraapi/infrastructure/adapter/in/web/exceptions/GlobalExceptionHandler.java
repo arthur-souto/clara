@@ -3,6 +3,8 @@ package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.exceptions;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.exceptions.DomainException;
+import io.github.arthursouto.claraapi.domain.exceptions.InvalidCredentialsException;
+import io.github.arthursouto.claraapi.domain.exceptions.InvalidRefreshTokenException;
 import io.github.arthursouto.claraapi.domain.exceptions.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -39,6 +41,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler({InvalidCredentialsException.class, InvalidRefreshTokenException.class})
+    public ProblemDetail handleUnauthorized(DomainException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    public ResponseEntity<ProblemDetail> handleTooManyAttempts(TooManyAttemptsException exception) {
+        LOGGER.warn("Sign-in refused: too many attempts");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(Math.max(1, exception.retryAfter().toSeconds())))
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, exception.getMessage()));
     }
 
     @ExceptionHandler(ConflictException.class)

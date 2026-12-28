@@ -1,3 +1,5 @@
 clara:
+  auth:
+    allow-temporary-key: true
   dev-endpoints:
     enabled: true

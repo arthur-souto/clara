@@ -184,9 +184,37 @@ curl -fOJ localhost:8080/reports/appointments.xlsx
 | `from`, `to` | datas dos agendamentos (`AAAA-MM-DD`), inclusive |
 | `outcome` | `CONFIRMED`, `RESCHEDULE_REQUESTED`, `CANCELLATION_REQUESTED`, `IN_SERVICE`, `NO_ANSWER` ou `PENDING` |
 
-O endpoint **ainda não tem autenticação** e a planilha tem nome, telefone e endereço dos clientes: com o túnel aberto, quem souber a URL consegue baixar. Os horários saem no fuso de `CLARA_TIME_ZONE` (padrão `America/Sao_Paulo`).
+A planilha tem nome, telefone e endereço dos clientes e exige login. Os horários saem no fuso de `CLARA_TIME_ZONE` (padrão `America/Sao_Paulo`).
 
 A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`) e é gerada uma por vez, para não faltar memória.
+
+## Autenticação
+
+`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, o webhook do Telegram (que tem o próprio secret), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger.
+
+| Rota | O que faz |
+|---|---|
+| `POST /auth/login` | recebe `email` e `password` e devolve `accessToken` (15 minutos) e `refreshToken` |
+| `POST /auth/refresh` | recebe `refreshToken` e devolve um par novo; o anterior deixa de valer |
+| `POST /auth/logout` | recebe `refreshToken` e encerra a sessão |
+| `GET /api/me` | o usuário do token |
+| `GET /.well-known/jwks.json` | chave pública, para outros serviços validarem o token |
+
+O token é um JWT assinado com RSA (RS256). Quem validar precisa conferir a assinatura, a validade, o `iss` (`clara-api`) e o `aud` (`clara`).
+
+```shell
+mkdir -p keys && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/jwt-private.pem
+chmod 600 keys/jwt-private.pem
+```
+
+| Variável | Uso |
+|---|---|
+| `CLARA_JWT_PRIVATE_KEY` | `file:keys/jwt-private.pem`. Obrigatória fora do perfil `dev`; sem ela, o `dev` usa uma chave temporária |
+| `CLARA_ADMIN_EMAIL`, `CLARA_ADMIN_PASSWORD` | criam o primeiro usuário, só enquanto não houver nenhum. A senha tem no mínimo 12 caracteres |
+
+A sessão dura 30 dias a partir do login; renovar não estende o prazo. Reusar um `refreshToken` já trocado encerra a sessão, então o cliente deve fazer **uma renovação por vez**. O banco guarda só o hash do token. O logout não cancela o `accessToken` já emitido, que vale até expirar.
+
+Após 5 tentativas erradas do mesmo endereço na mesma conta em 15 minutos (ou 20 do endereço, ou 50 na conta), o login responde `429`. A contagem fica em memória: vale por instância e zera ao reiniciar.
 
 ## API do front end
 
@@ -196,7 +224,7 @@ A planilha aceita até 20.000 agendamentos (acima disso, 422: use `from` e `to`)
 | `GET /api/appointments` | os agendamentos do relatório em JSON, com os mesmos filtros |
 | `GET /api/activities?limit=15` | as movimentações mais recentes (de 1 a 100) |
 
-Os dois últimos expõem dados de clientes e **ainda não têm autenticação**. O front fica em `web/`; com a API rodando, use `npm install && npm start` e abra `http://localhost:4200`.
+Os dois últimos expõem dados de clientes e exigem login. O front pede o login, renova o token sozinho e mostra o usuário em `/usuario`. O front fica em `web/`; com a API rodando, use `npm install && npm start` e abra `http://localhost:4200`.
 
 ## Cadastro de teste
 
@@ -224,7 +252,7 @@ curl -X POST 'localhost:8080/dev/installations?asUrl=true' -H 'Content-Type: app
 
 Campos inválidos retornam `400`. `asUrl=true` sem `TELEGRAM_BOT_USERNAME` retorna `422` e não cadastra nada. Uma data anterior a hoje retorna `422`. Se o telefone já existir, o cliente é reaproveitado e o nome e o endereço passam a ser os do cadastro mais recente, inclusive nas instalações anteriores dele.
 
-O endpoint não tem autenticação: com um túnel aberto, quem souber a URL consegue cadastrar. Não use o perfil `dev` em um servidor público.
+Os endpoints exigem login. Não use o perfil `dev` em um servidor público.
 
 ## Banner
 

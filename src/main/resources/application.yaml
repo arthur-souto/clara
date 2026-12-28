@@ -1,4 +1,7 @@
 spring:
+  autoconfigure:
+    # Sem isto o Spring cria um usuário "user" com senha no log.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   application:
     name: clara-api
   config:
@@ -28,6 +31,10 @@ management:
         enabled: false
 
 clara:
+  auth:
+    private-key: ${CLARA_JWT_PRIVATE_KEY:}
+    admin-email: ${CLARA_ADMIN_EMAIL:}
+    admin-password: ${CLARA_ADMIN_PASSWORD:}
   company-name: ${CLARA_COMPANY_NAME:Clara}
   time-zone: ${CLARA_TIME_ZONE:America/Sao_Paulo}
 

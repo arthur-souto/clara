@@ -44,3 +44,6 @@ build/
 # ambiente local
 .env
 .envrc
+# chaves
+keys/
+*.pem
