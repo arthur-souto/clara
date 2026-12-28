@@ -12,6 +12,8 @@ import check from 'lucide-static/icons/check.svg';
 import externalLink from 'lucide-static/icons/external-link.svg';
 import clock from 'lucide-static/icons/clock.svg';
 import triangleAlert from 'lucide-static/icons/triangle-alert.svg';
+import logOut from 'lucide-static/icons/log-out.svg';
+import userRound from 'lucide-static/icons/user-round.svg';
 
 export const ICONS = {
   layoutDashboard,
@@ -28,6 +30,8 @@ export const ICONS = {
   externalLink,
   clock,
   triangleAlert,
+  logOut,
+  userRound,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -2,10 +2,27 @@
   <button type="button" aria-label="Menu" aria-controls="menu" [attr.aria-expanded]="open()" (click)="toggle()">
     <app-icon name="panelLeft" />
   </button>
-  <a class="brand" routerLink="/"><span class="mark" aria-hidden="true">C</span>Clara</a>
+  <a class="brand" routerLink="/">
+    <img src="brand/symbol.svg" alt="Clara" />
+  </a>
   @if (current()) {
     <span class="crumb">{{ current() }}</span>
   }
+  <div class="account">
+    @if (user.value(); as me) {
+      <a class="profile" routerLink="/usuario" [attr.aria-label]="'Ver usuário ' + me.name">
+        <span class="avatar" aria-hidden="true">{{ user.initials() }}</span>
+        <span class="who">
+          <strong>{{ me.name }}</strong>
+          <small>{{ me.email }}</small>
+        </span>
+      </a>
+    }
+    <fluent-button appearance="subtle" (click)="logout()">
+      <app-icon slot="start" name="logOut" />
+      Sair
+    </fluent-button>
+  </div>
 </header>
 
 <div class="body">

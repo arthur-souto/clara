@@ -1,0 +1,56 @@
+<main>
+  <aside>
+    <img class="brand" src="brand/symbol-dark.svg" alt="Clara" />
+    <p class="slogan">Suas instalações confirmadas antes de o técnico sair.</p>
+  </aside>
+
+  <div class="panel">
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h1>Entrar</h1>
+
+    <label class="field">
+      E-mail
+      <input
+        type="email"
+        formControlName="email"
+        autocomplete="username"
+        placeholder="voce@empresa.com"
+        [attr.aria-invalid]="invalid('email')"
+      />
+      @if (invalid('email')) {
+        <span class="hint">Informe um e-mail válido.</span>
+      }
+    </label>
+
+    <label class="field">
+      Senha
+      <input
+        [type]="showPassword() ? 'text' : 'password'"
+        formControlName="password"
+        autocomplete="current-password"
+        maxlength="72"
+        placeholder="Sua senha"
+        [attr.aria-invalid]="invalid('password')"
+      />
+      @if (invalid('password')) {
+        <span class="hint">Informe a senha.</span>
+      }
+    </label>
+
+    <label class="show">
+      <fluent-checkbox (change)="showPassword.set($any($event.target).checked)" />
+      Mostrar senha
+    </label>
+
+    @if (error()) {
+      <p class="alert" role="alert">{{ error() }}</p>
+    }
+
+    <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+    <button type="submit" hidden></button>
+    <fluent-button appearance="primary" type="submit" [attr.disabled]="sending() ? '' : null">
+      {{ sending() ? 'Entrando…' : 'Entrar' }}
+    </fluent-button>
+  </form>
+  </div>
+</main>

@@ -1,0 +1,15 @@
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--spacingVerticalS) var(--spacingHorizontalXXL);
+  margin: 0 0 var(--spacingVerticalL);
+}
+
+dt {
+  color: var(--colorNeutralForeground3);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,7 +1,10 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import '@fluentui/web-components/button/define.js';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { Auth } from '../core/auth';
+import { CurrentUser } from '../core/current-user';
 import { Features } from '../core/features';
 import { Icon } from '../shared/icon/icon';
 import { IconName } from '../shared/icon/icons';
@@ -23,6 +26,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     ],
   },
   { title: 'Dados', items: [{ path: '/relatorios', label: 'Relatório', icon: 'fileSpreadsheet' }] },
+  { title: 'Conta', items: [{ path: '/usuario', label: 'Usuário', icon: 'userRound' }] },
 ];
 
 const NARROW = '(max-width: 800px)';
@@ -30,6 +34,8 @@ const NARROW = '(max-width: 800px)';
 @Component({
   selector: 'app-shell',
   imports: [Icon, RouterLink, RouterLinkActive, RouterOutlet],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  providers: [CurrentUser],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
 })
@@ -43,6 +49,8 @@ export class Shell {
   } as const;
 
   private readonly router = inject(Router);
+  private readonly auth = inject(Auth);
+  protected readonly user = inject(CurrentUser);
   private readonly devEndpoints = inject(Features).devEndpoints;
 
   private readonly url = toSignal(
@@ -65,6 +73,10 @@ export class Shell {
   );
 
   protected readonly open = signal(!this.narrow());
+
+  protected logout(): void {
+    void this.auth.logout();
+  }
 
   protected toggle(): void {
     this.open.update((open) => !open);

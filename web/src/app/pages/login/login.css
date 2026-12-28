@@ -1,0 +1,79 @@
+main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* A foto entra por --claraLoginImage; o véu escuro mantém o texto legível sobre ela. */
+aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--spacingVerticalXXXL) var(--spacingHorizontalXXXL);
+  background-color: var(--colorNeutralForeground1);
+  background-image: linear-gradient(var(--claraLoginShade), var(--claraLoginShade)), var(--claraLoginImage);
+  background-position: center;
+  background-size: cover;
+  color: var(--colorNeutralBackground1);
+}
+
+.brand {
+  align-self: flex-start;
+  height: var(--claraLoginLogoHeight);
+}
+
+.slogan {
+  max-width: 14em;
+  margin: 0;
+  font-size: var(--fontSizeHero800);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightHero800);
+}
+
+.panel {
+  display: grid;
+  place-items: center;
+  padding: var(--spacingVerticalXXL) var(--spacingHorizontalXXL);
+  background: var(--colorNeutralBackground1);
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalL);
+  width: 100%;
+  max-width: var(--claraLoginWidth);
+}
+
+.show {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  cursor: pointer;
+}
+
+.alert {
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  aside {
+    gap: var(--spacingVerticalXL);
+    padding: var(--spacingVerticalXL) var(--spacingHorizontalXL);
+  }
+
+  .slogan {
+    font-size: var(--fontSizeBase600);
+    line-height: var(--lineHeightBase600);
+  }
+
+  .panel {
+    align-items: start;
+  }
+}

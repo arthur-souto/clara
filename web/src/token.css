@@ -11,6 +11,11 @@
   --claraSidebarWidth: 240px;
   --claraContentMaxWidth: 1400px;
   --claraAccentBar: 3px;
+  --claraLoginWidth: 360px;
+  --claraLoginLogoHeight: 56px;
+  /* Foto do lado preto do login: coloque o arquivo em web/public/ e use url('/login.jpg'). */
+  --claraLoginImage: none;
+  --claraLoginShade: rgba(0, 0, 0, 0.55);
   --claraStatusMarker: 8px;
   --claraIconSize: 18px;
   --claraIconStroke: 1.75;
