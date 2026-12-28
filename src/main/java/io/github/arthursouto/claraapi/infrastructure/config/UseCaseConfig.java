@@ -1,5 +1,17 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.in.ManageCustomersUseCase;
+import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
+import io.github.arthursouto.claraapi.application.usecase.CustomerAdministrationService;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.spreadsheet.ExcelCustomerSpreadsheet;
+import io.github.arthursouto.claraapi.application.port.in.ManageUsersUseCase;
+import io.github.arthursouto.claraapi.application.port.out.UserAdministration;
+import io.github.arthursouto.claraapi.application.port.out.UserRepository;
+import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
+import io.github.arthursouto.claraapi.application.port.out.RefreshTokenStore;
+import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
+import io.github.arthursouto.claraapi.application.usecase.UserAdministrationService;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.spreadsheet.ExcelUserSpreadsheet;
 import io.github.arthursouto.claraapi.application.port.in.SearchCustomersUseCase;
 import io.github.arthursouto.claraapi.application.port.out.CustomerDirectory;
 import io.github.arthursouto.claraapi.application.usecase.SearchCustomersService;
@@ -86,5 +98,23 @@ public class UseCaseConfig {
     @Bean
     SearchCustomersUseCase searchCustomersUseCase(CustomerDirectory customers) {
         return new SearchCustomersService(customers);
+    }
+
+    @Bean
+    ManageUsersUseCase manageUsersUseCase(
+            UserRepository users,
+            UserAdministration administration,
+            PasswordHasher hasher,
+            RefreshTokenStore refreshTokens,
+            PhotoStorage photos,
+            TransactionRunner transaction) {
+        return new UserAdministrationService(users, administration, new ExcelUserSpreadsheet(), hasher,
+                refreshTokens, photos, transaction, Clock.systemUTC());
+    }
+
+    @Bean
+    ManageCustomersUseCase manageCustomersUseCase(
+            UserRepository users, CustomerAdministration customers, TransactionRunner transaction) {
+        return new CustomerAdministrationService(users, customers, new ExcelCustomerSpreadsheet(), transaction);
     }
 }

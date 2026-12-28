@@ -65,7 +65,8 @@ public class SessionService implements AuthenticateUseCase, RefreshSessionUseCas
         Optional<User> user = users.findByEmail(email.strip().toLowerCase(Locale.ROOT));
         // The password is checked even without a user, so the response time does not reveal who exists.
         boolean matches = hasher.matches(password, user.map(User::passwordHash).orElse(unknownUserHash));
-        User found = user.filter(candidate -> matches).orElseThrow(InvalidCredentialsException::new);
+        User found = user.filter(candidate -> matches && candidate.active())
+                .orElseThrow(InvalidCredentialsException::new);
         Instant now = clock.instant();
         refreshTokens.deleteExpired(found.id(), now);
         return open(found, UUID.randomUUID(), now.plus(sessionLifetime));
@@ -94,7 +95,7 @@ public class SessionService implements AuthenticateUseCase, RefreshSessionUseCas
             return Optional.empty();
         }
         // The expiry stays the same: renewing does not make a session last forever.
-        return users.findById(token.userId()).map(user -> open(user, token.session(), token.expiresAt()));
+        return users.findById(token.userId()).filter(User::active).map(user -> open(user, token.session(), token.expiresAt()));
     }
 
     @Override

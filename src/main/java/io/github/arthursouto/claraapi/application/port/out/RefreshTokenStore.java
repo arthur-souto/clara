@@ -16,5 +16,8 @@ public interface RefreshTokenStore {
 
     void revoke(UUID session, Instant at);
 
+    /** Ends every session of a user. */
+    void revokeAll(UUID userId, Instant at);
+
     void deleteExpired(UUID userId, Instant now);
 }

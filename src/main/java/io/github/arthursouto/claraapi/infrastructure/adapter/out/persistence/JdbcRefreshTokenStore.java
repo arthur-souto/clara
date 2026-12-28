@@ -63,6 +63,14 @@ public class JdbcRefreshTokenStore implements RefreshTokenStore {
     }
 
     @Override
+    public void revokeAll(UUID userId, Instant at) {
+        jdbc.sql("update refresh_token set revogado_em = :at where usuario_id = :user and revogado_em is null")
+                .param("at", Timestamp.from(at))
+                .param("user", userId)
+                .update();
+    }
+
+    @Override
     public void deleteExpired(UUID userId, Instant now) {
         jdbc.sql("delete from refresh_token where usuario_id = :user and expira_em <= :now")
                 .param("user", userId)

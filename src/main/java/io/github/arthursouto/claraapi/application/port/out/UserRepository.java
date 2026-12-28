@@ -13,6 +13,7 @@ public interface UserRepository {
 
     boolean isEmpty();
 
+    /** Creates the first account, an administrator. */
     void add(String name, String email, String passwordHash);
 
     void update(UUID id, String name, String email);

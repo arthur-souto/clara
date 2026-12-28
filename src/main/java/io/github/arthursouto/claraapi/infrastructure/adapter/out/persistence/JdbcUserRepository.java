@@ -20,19 +20,19 @@ public class JdbcUserRepository implements UserRepository {
 
     @Override
     public Optional<User> findByEmail(String email) {
-        return jdbc.sql("select id, nome, email, senha_hash from usuario where email = :email")
+        return jdbc.sql("select id, nome, email, senha_hash, administrador, teste, ativo from usuario where email = :email")
                 .param("email", email)
                 .query((row, number) -> new User(
-                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
+                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash"), row.getBoolean("administrador"), row.getBoolean("teste"), row.getBoolean("ativo")))
                 .optional();
     }
 
     @Override
     public Optional<User> findById(UUID id) {
-        return jdbc.sql("select id, nome, email, senha_hash from usuario where id = :id")
+        return jdbc.sql("select id, nome, email, senha_hash, administrador, teste, ativo from usuario where id = :id")
                 .param("id", id)
                 .query((row, number) -> new User(
-                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
+                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash"), row.getBoolean("administrador"), row.getBoolean("teste"), row.getBoolean("ativo")))
                 .optional();
     }
 
@@ -43,7 +43,7 @@ public class JdbcUserRepository implements UserRepository {
 
     @Override
     public void add(String name, String email, String passwordHash) {
-        jdbc.sql("insert into usuario (nome, email, senha_hash) values (:name, :email, :hash)")
+        jdbc.sql("insert into usuario (nome, email, senha_hash, administrador) values (:name, :email, :hash, true)")
                 .param("name", name)
                 .param("email", email)
                 .param("hash", passwordHash)

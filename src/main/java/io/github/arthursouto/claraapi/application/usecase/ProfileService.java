@@ -30,7 +30,7 @@ public class ProfileService implements ProfileUseCase {
     @Override
     public Profile find(UUID userId) {
         User user = user(userId);
-        return new Profile(user.id(), user.name(), user.email(), users.findPhoto(userId).isPresent());
+        return new Profile(user.id(), user.name(), user.email(), users.findPhoto(userId).isPresent(), user.admin());
     }
 
     @Override

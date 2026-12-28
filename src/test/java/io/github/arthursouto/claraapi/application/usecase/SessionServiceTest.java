@@ -212,6 +212,11 @@ class SessionServiceTest {
         }
 
         @Override
+        public void revokeAll(UUID userId, Instant at) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void deleteExpired(UUID userId, Instant now) {
             // Not needed here: expired tokens are refused anyway.
         }

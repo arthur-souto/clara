@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.exceptions;
 
+import io.github.arthursouto.claraapi.domain.exceptions.ForbiddenException;
+import io.github.arthursouto.claraapi.domain.exceptions.ImportRejectedException;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.exceptions.DomainException;
@@ -60,6 +62,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(StorageUnavailableException.class)
     public ProblemDetail handleStorageUnavailable(StorageUnavailableException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ProblemDetail handleForbidden(ForbiddenException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, exception.getMessage());
+    }
+
+    @ExceptionHandler(ImportRejectedException.class)
+    public ProblemDetail handleImportRejected(ImportRejectedException exception) {
+        ProblemDetail problem =
+                ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
+        problem.setProperty("problems", exception.problems());
+        return problem;
     }
 
     @ExceptionHandler(ConflictException.class)
