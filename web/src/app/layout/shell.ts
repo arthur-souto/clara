@@ -22,11 +22,18 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     title: 'Operação',
     items: [
       { path: '/', label: 'Dashboard', icon: 'layoutDashboard' },
+      { path: '/despacho', label: 'Despacho', icon: 'calendarCheck' },
       { path: '/agendamentos', label: 'Agendamentos', icon: 'calendarDays' },
       { path: '/instalacoes/nova', label: 'Nova instalação', icon: 'calendarPlus', devOnly: true },
     ],
   },
-  { title: 'Dados', items: [{ path: '/relatorios', label: 'Relatório', icon: 'fileSpreadsheet' }] },
+  {
+    title: 'Dados',
+    items: [
+      { path: '/economia', label: 'Economia', icon: 'piggyBank' },
+      { path: '/relatorios', label: 'Relatório', icon: 'fileSpreadsheet' },
+    ],
+  },
   {
     title: 'Administrador',
     items: [

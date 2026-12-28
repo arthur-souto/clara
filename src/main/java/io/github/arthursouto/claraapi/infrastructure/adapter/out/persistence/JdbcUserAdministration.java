@@ -1,5 +1,13 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import java.util.StringJoiner;
+import java.util.Optional;
+import java.util.Map;
+import java.util.HashMap;
+import java.sql.SQLException;
+import java.sql.ResultSet;
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.UserAdministration;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.model.UserAccount;
@@ -18,20 +26,54 @@ public class JdbcUserAdministration implements UserAdministration {
         this.jdbc = jdbc;
     }
 
+    private static final String SELECT = """
+            select id, nome, email, administrador, teste, ativo, criado_em
+              from usuario""";
+    private static final String ORDER = " order by lower(nome), email";
+
     @Override
     public List<UserAccount> list() {
-        return jdbc.sql("""
-                        select id, nome, email, administrador, teste, ativo, criado_em
-                          from usuario order by lower(nome), email""")
-                .query((row, number) -> new UserAccount(
-                        row.getObject("id", UUID.class),
-                        row.getString("nome"),
-                        row.getString("email"),
-                        row.getBoolean("administrador"),
-                        row.getBoolean("teste"),
-                        row.getBoolean("ativo"),
-                        row.getTimestamp("criado_em").toInstant()))
+        return jdbc.sql(SELECT + ORDER).query(JdbcUserAdministration::account).list();
+    }
+
+    @Override
+    public PageResult<UserAccount> search(String text, boolean onlyTest, PageQuery page) {
+        StringJoiner where = new StringJoiner(" and ", " where ", "").setEmptyValue("");
+        Map<String, Object> params = new HashMap<>();
+        if (!text.isEmpty()) {
+            where.add("(nome ilike :text or email ilike :text)");
+            params.put("text", Sql.contains(text));
+        }
+        if (onlyTest) {
+            where.add("teste");
+        }
+        long total = jdbc.sql("select count(*) from usuario" + where).params(params).query(Long.class).single();
+        params.put("size", page.size());
+        params.put("offset", page.offset());
+        List<UserAccount> items = jdbc.sql(SELECT + where + ORDER + " limit :size offset :offset")
+                .params(params)
+                .query(JdbcUserAdministration::account)
                 .list();
+        return PageResult.of(items, total, page);
+    }
+
+    @Override
+    public Optional<UserAccount> findById(UUID id) {
+        return jdbc.sql(SELECT + " where id = :id")
+                .param("id", id)
+                .query(JdbcUserAdministration::account)
+                .optional();
+    }
+
+    private static UserAccount account(ResultSet row, int number) throws SQLException {
+        return new UserAccount(
+                row.getObject("id", UUID.class),
+                row.getString("nome"),
+                row.getString("email"),
+                row.getBoolean("administrador"),
+                row.getBoolean("teste"),
+                row.getBoolean("ativo"),
+                row.getTimestamp("criado_em").toInstant());
     }
 
     @Override

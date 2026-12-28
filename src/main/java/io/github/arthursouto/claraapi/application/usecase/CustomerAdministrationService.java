@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.in.ManageCustomersUseCase;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.application.port.out.CustomerSpreadsheet;
@@ -42,9 +44,10 @@ public class CustomerAdministrationService implements ManageCustomersUseCase {
     }
 
     @Override
-    public List<CustomerAccount> list(UUID actor) {
+    public PageResult<CustomerAccount> list(
+            UUID actor, String text, boolean onlyMessaged, boolean onlyTest, PageQuery page) {
         Administrators.require(users, actor);
-        return customers.list();
+        return customers.search(text == null ? "" : text.strip(), onlyMessaged, onlyTest, page);
     }
 
     @Override

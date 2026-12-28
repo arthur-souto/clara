@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import java.util.stream.Collectors;
 import io.github.arthursouto.claraapi.application.port.out.ReportWriter;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
 import io.github.arthursouto.claraapi.domain.model.ReportEntry;
@@ -41,7 +42,7 @@ public class ExcelReportWriter implements ReportWriter {
             ReportStyles styles = new ReportStyles(workbook);
             LocalDateTime now = LocalDateTime.now(clock);
             String subtitle = "Período: " + period(filter.from(), filter.to())
-                    + (filter.outcome() == null ? "" : " | Somente: " + Labels.of(filter.outcome()))
+                    + describe(filter)
                     + " | Gerado em " + now.format(DATE_TIME);
 
             XSSFSheet summary = workbook.createSheet("Resumo");
@@ -68,7 +69,7 @@ public class ExcelReportWriter implements ReportWriter {
     /** The appointments with something left to do, the most urgent and the nearest first. */
     private static List<ReportEntry> toDo(List<ReportEntry> entries, LocalDate today) {
         return entries.stream()
-                .filter(entry -> followUp(entry, today).isPresent())
+                .filter(entry -> !entry.replaced() && followUp(entry, today).isPresent())
                 .sorted(Comparator
                         .<ReportEntry, FollowUp.Priority>comparing(
                                 entry -> followUp(entry, today).orElseThrow().priority())
@@ -79,6 +80,31 @@ public class ExcelReportWriter implements ReportWriter {
 
     private static Optional<FollowUp> followUp(ReportEntry entry, LocalDate today) {
         return FollowUp.of(entry.outcome(), entry.date(), today);
+    }
+
+    /** The filters besides the period, so that the file says what was left out. */
+    private static String describe(ReportFilter filter) {
+        StringBuilder text = new StringBuilder();
+        if (!filter.outcomes().isEmpty()) {
+            text.append(" | Somente: ")
+                    .append(filter.outcomes().stream().sorted().map(Labels::of).collect(Collectors.joining(", ")));
+        }
+        if (filter.shift() != null) {
+            text.append(" | Turno: ").append(Labels.of(filter.shift()));
+        }
+        if (!filter.text().isEmpty()) {
+            text.append(" | Busca: ").append(filter.text());
+        }
+        if (filter.linked() != null) {
+            text.append(filter.linked() ? " | Com canal vinculado" : " | Sem canal vinculado");
+        }
+        if (filter.testCustomer() != null) {
+            text.append(filter.testCustomer() ? " | Só clientes de teste" : " | Sem clientes de teste");
+        }
+        if (filter.hideReplaced()) {
+            text.append(" | Sem os já reagendados");
+        }
+        return text.toString();
     }
 
     private static String period(LocalDate from, LocalDate to) {

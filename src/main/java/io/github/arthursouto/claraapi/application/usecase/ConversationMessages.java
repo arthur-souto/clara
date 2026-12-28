@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.ConversationStep;
+import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.domain.model.RequestedDay;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
@@ -40,6 +42,32 @@ final class ConversationMessages {
 
             1. Manhã
             2. Tarde""";
+    static final String ASK_NEW_ADDRESS = "Qual é o endereço certo? Escreva a rua, o número e o bairro.";
+
+    static final String ADDRESS_NOTED = "Anotado. Um atendente vai conferir o endereço.";
+
+    static final String ASK_LOCATION = """
+            Para o técnico chegar sem erro, envie sua localização (no clipe, escolha "Localização") \
+            ou escreva um ponto de referência. Se preferir não informar, responda "pular".""";
+
+    static final String ASK_LANDMARK =
+            "Localização recebida. Quer deixar um ponto de referência? Escreva, ou responda \"pular\".";
+
+    static final String PLACE_DONE = "Tudo certo. Até a visita!";
+
+    private static final String YES_OR_NO = "\n1. Sim\n2. Não";
+
+    static final String ASK_ADULT = "Mais algumas perguntas para a instalação dar certo (ou responda \"pular\")."
+            + "\n\nHaverá um adulto no local?" + YES_OR_NO;
+
+    static final String ASK_POWER = "Há um ponto de energia perto de onde será a instalação?" + YES_OR_NO;
+
+    static final String ASK_ACCESS =
+            "O acesso está liberado, com a autorização do condomínio se precisar?" + YES_OR_NO;
+
+    static final String ASK_PHOTO =
+            "Para terminar, envie uma foto do local da instalação, ou responda \"pular\".";
+
     static final String RESCHEDULE_REASON = "Pode me contar o motivo do reagendamento?";
 
     /** Keeps the list well below the size limit of a Telegram message. */
@@ -56,6 +84,19 @@ final class ConversationMessages {
     private ConversationMessages() {
     }
 
+    static String askAddress(String address) {
+        return (address == null
+                ? "O endereço da instalação continua o mesmo?"
+                : "Sua instalação será em: " + address + "\nO endereço está certo?") + YES_OR_NO;
+    }
+
+    /** As {@link #question(Installation, String)}, naming the address when that is what is being asked. */
+    static String question(Installation installation, String companyName, InstallationRepository installations) {
+        return installation.step() == ConversationStep.AWAITING_ADDRESS
+                ? askAddress(installations.addressOf(installation.code()).orElse(null))
+                : question(installation, companyName);
+    }
+
     /** What to ask about an installation, according to where its conversation stopped. */
     static String question(Installation installation, String companyName) {
         return switch (installation.step()) {
@@ -69,6 +110,14 @@ final class ConversationMessages {
             case AWAITING_DAY, AWAITING_DAY_RETRY -> NEW_DAY;
             case AWAITING_SHIFT, AWAITING_SHIFT_RETRY -> NEW_SHIFT;
             case AWAITING_RESCHEDULE_REASON -> RESCHEDULE_REASON;
+            case AWAITING_ADDRESS -> askAddress(null);
+            case AWAITING_NEW_ADDRESS -> ASK_NEW_ADDRESS;
+            case AWAITING_LOCATION -> ASK_LOCATION;
+            case AWAITING_LANDMARK -> ASK_LANDMARK;
+            case AWAITING_ADULT -> ASK_ADULT;
+            case AWAITING_POWER -> ASK_POWER;
+            case AWAITING_ACCESS -> ASK_ACCESS;
+            case AWAITING_PHOTO -> ASK_PHOTO;
             case FINISHED -> ALREADY_ANSWERED;
         };
     }

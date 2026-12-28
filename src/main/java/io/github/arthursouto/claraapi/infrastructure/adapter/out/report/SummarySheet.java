@@ -35,7 +35,7 @@ final class SummarySheet {
         Cells.heading(sheet, styles, 5, title, subtitle);
         filters(entries);
         table(entries.size());
-        indicators();
+        indicators(entries.size());
     }
 
     private void filters(java.util.List<ReportEntry> entries) {
@@ -75,9 +75,7 @@ final class SummarySheet {
     private void table(int count) {
         int lastDataRow = TableSheet.HEADER_ROW + 1 + Math.max(count, 1);
         String dates = column("E", lastDataRow);
-        String criteria = column("F", lastDataRow) + ",IF($B$4=\"" + ALL + "\",\"*\",$B$4),"
-                + dates + ",\">=\"&IF(ISBLANK($D$4),0,$D$4),"
-                + dates + ",\"<=\"&IF(ISBLANK($F$4),2958465,$F$4)";
+        String criteria = criteria(lastDataRow) + "," + counted(lastDataRow);
 
         Cells.merged(sheet, TABLE_ROW - 1, 0, 2, styles.section).setCellValue("Situação dos agendamentos");
         Cells.at(sheet, TABLE_ROW, 0, styles.headerLeft).setCellValue("Situação");
@@ -102,19 +100,42 @@ final class SummarySheet {
         Cells.at(sheet, totalRow, 2, styles.totalPercent).setCellFormula("IF(B" + (totalRow + 1) + "=0,0,1)");
     }
 
-    private void indicators() {
+    /** The shift and the period chosen at the top of the sheet. */
+    private static String criteria(int lastDataRow) {
+        String dates = column("E", lastDataRow);
+        return column("F", lastDataRow) + ",IF($B$4=\"" + ALL + "\",\"*\",$B$4),"
+                + dates + ",\">=\"&IF(ISBLANK($D$4),0,$D$4),"
+                + dates + ",\"<=\"&IF(ISBLANK($F$4),2958465,$F$4)";
+    }
+
+    /** Leaves out what was already rescheduled, so that the same installation is not counted twice. */
+    private static String counted(int lastDataRow) {
+        return column("S", lastDataRow) + ",\"" + Labels.YES + "\"";
+    }
+
+    private void indicators(int count) {
+        int lastDataRow = TableSheet.HEADER_ROW + 1 + Math.max(count, 1);
         String total = "B" + (TABLE_ROW + AppointmentOutcome.values().length + 2);
         String unanswered = "(" + countOf(AppointmentOutcome.PENDING) + "+" + countOf(AppointmentOutcome.NO_ANSWER) + ")";
         indicator(0, "Agendamentos", total, false);
         indicator(1, "Taxa de resposta", ratio(total + "-" + unanswered, total), true);
         indicator(2, "Taxa de confirmação", ratio(countOf(AppointmentOutcome.CONFIRMED), total), true);
         indicator(3, "Exigem ação", total + "-" + countOf(AppointmentOutcome.CONFIRMED), false);
+        // Visits known not to happen before anybody left, the rescheduled ones included.
+        indicator(4, "Visitas evitadas", avoided(AppointmentOutcome.CANCELLATION_REQUESTED, lastDataRow)
+                + "+" + avoided(AppointmentOutcome.RESCHEDULE_REQUESTED, lastDataRow), false);
+        indicator(5, "Sem canal no bot", "COUNTIFS(" + column("Q", lastDataRow) + ",\"" + Labels.NO + "\","
+                + criteria(lastDataRow) + "," + counted(lastDataRow) + ")", false);
         sheet.getRow(6).setHeightInPoints(34);
     }
 
     private void indicator(int column, String label, String formula, boolean percent) {
         Cells.at(sheet, 5, column, styles.indicatorLabel).setCellValue(label);
         Cells.at(sheet, 6, column, percent ? styles.indicatorPercent : styles.indicator).setCellFormula(formula);
+    }
+
+    private static String avoided(AppointmentOutcome outcome, int lastDataRow) {
+        return "COUNTIFS(" + column("G", lastDataRow) + ",\"" + Labels.of(outcome) + "\"," + criteria(lastDataRow) + ")";
     }
 
     private static String countOf(AppointmentOutcome outcome) {

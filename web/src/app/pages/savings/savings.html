@@ -1,0 +1,87 @@
+<h1>Economia</h1>
+<p>O que deixou de ser gasto com visitas que não iam acontecer, e o que ainda se perde.</p>
+
+<div class="card form">
+  <h2>Período da visita</h2>
+  <label class="field span-2">
+    De
+    <input type="date" [value]="from()" (change)="from.set($any($event.target).value)" />
+  </label>
+  <label class="field span-2">
+    Até
+    <input type="date" [value]="to()" (change)="to.set($any($event.target).value)" />
+  </label>
+</div>
+
+@if (invalidPeriod()) {
+  <p class="alert" role="alert">A data inicial não pode ser depois da final.</p>
+} @else if (savings.error()) {
+  <p class="alert" role="alert">Não foi possível carregar os dados. Confira se a API está rodando.</p>
+} @else if (!savings.hasValue()) {
+  <p role="status">Carregando…</p>
+} @else {
+  @let data = savings.value();
+  <ul class="indicators">
+    <li data-outcome="CONFIRMED">
+      <div><span class="label">Economia estimada</span>
+        <strong>{{ data.avoidedCost === null ? '—' : (data.avoidedCost | currency: 'BRL') }}</strong>
+        <small>{{ data.avoided }} {{ data.avoided === 1 ? 'visita evitada' : 'visitas evitadas' }}</small></div>
+    </li>
+    <li data-outcome="CANCELLATION_REQUESTED">
+      <div><span class="label">Gasto com visitas perdidas</span>
+        <strong>{{ data.lostCost === null ? '—' : (data.lostCost | currency: 'BRL') }}</strong>
+        <small>{{ data.lost }} {{ data.lost === 1 ? 'visita perdida' : 'visitas perdidas' }}</small></div>
+    </li>
+    <li data-outcome="PENDING">
+      <div><span class="label">Taxa de perda</span>
+        <strong>{{ data.lossRate === null ? '—' : (data.lossRate | number: '1.0-1') + '%' }}</strong>
+        <small>{{ data.done + data.lost }} com resultado registrado</small></div>
+    </li>
+  </ul>
+
+  @if (data.costPerVisit === null) {
+    <p class="alert" role="status">Falta informar o custo de uma visita para calcular os valores em reais.</p>
+  }
+
+  <section class="card">
+    <h2>Por que as visitas se perdem</h2>
+    @if (data.lost) {
+      <ul class="bars">
+        @for (item of losses(); track item.label) {
+          <li data-outcome="CANCELLATION_REQUESTED">
+            <span>{{ item.label }}</span>
+            <span class="track" aria-hidden="true"><span class="bar" [style.width.%]="item.percent"></span></span>
+            <span class="count">{{ item.count }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p>Nenhuma visita perdida registrada no período. Registre o resultado de cada visita na tela Despacho.</p>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Custo de uma visita</h2>
+    <p>Atual: {{ data.costPerVisit === null ? 'não informado' : (data.costPerVisit | currency: 'BRL') }}</p>
+    @if (user.value()?.admin) {
+      <form class="form" (submit)="saveCost($event, cost.value)">
+        <label class="field span-2">
+          Novo custo médio (R$)
+          <input #cost inputmode="decimal" placeholder="Ex.: 120,00" />
+        </label>
+        <div class="actions">
+          <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+          <button type="submit" hidden></button>
+          <fluent-button (click)="saveCost($event, cost.value)">Salvar</fluent-button>
+        </div>
+      </form>
+      @if (error()) {
+        <p class="alert" role="alert">{{ error() }}</p>
+      }
+      @if (saved()) {
+        <p role="status">Custo atualizado.</p>
+      }
+    }
+    <p>A economia é uma estimativa: nem toda visita cancelada ou reagendada com aviso teria sido feita e perdida.</p>
+  </section>
+}

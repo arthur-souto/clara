@@ -1,5 +1,10 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import java.util.StringJoiner;
+import java.util.Map;
+import java.util.HashMap;
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
 import io.github.arthursouto.claraapi.domain.model.CustomerAccount;
@@ -30,6 +35,31 @@ public class JdbcCustomerAdministration implements CustomerAdministration {
     @Override
     public List<CustomerAccount> list() {
         return jdbc.sql(SELECT + " order by lower(c.nome), c.id").query(JdbcCustomerAdministration::account).list();
+    }
+
+    @Override
+    public PageResult<CustomerAccount> search(String text, boolean onlyMessaged, boolean onlyTest, PageQuery page) {
+        StringJoiner where = new StringJoiner(" and ", " where ", "").setEmptyValue("");
+        Map<String, Object> params = new HashMap<>();
+        if (!text.isEmpty()) {
+            where.add("(c.nome ilike :text or c.telefone ilike :text or c.endereco ilike :text)");
+            params.put("text", Sql.contains(text));
+        }
+        if (onlyMessaged) {
+            where.add("c.chat_id is not null");
+        }
+        if (onlyTest) {
+            where.add("c.teste");
+        }
+        long total = jdbc.sql("select count(*) from cliente c" + where).params(params).query(Long.class).single();
+        params.put("size", page.size());
+        params.put("offset", page.offset());
+        List<CustomerAccount> items = jdbc
+                .sql(SELECT + where + " order by lower(c.nome), c.id limit :size offset :offset")
+                .params(params)
+                .query(JdbcCustomerAdministration::account)
+                .list();
+        return PageResult.of(items, total, page);
     }
 
     @Override

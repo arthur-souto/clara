@@ -1,0 +1,55 @@
+<div class="backdrop" (keydown.escape)="closed.emit()">
+  <section class="chat" role="dialog" aria-modal="true" [attr.aria-label]="'Conversa de ' + customer()" [attr.data-channel]="channel()">
+    <header>
+      <div>
+        <strong>{{ customer() }}</strong>
+        <span>{{ channel() === 'WHATSAPP' ? 'WhatsApp' : 'Telegram' }} · Agendamento nº {{ appointment() }}</span>
+      </div>
+      <fluent-button size="small" (click)="closed.emit()">Fechar</fluent-button>
+    </header>
+
+    <div class="messages">
+      @if (messages.error()) {
+        <p class="note">Não foi possível carregar a conversa.</p>
+      } @else if (!messages.hasValue()) {
+        <p class="note">Carregando…</p>
+      } @else {
+        @if (older()) {
+          <fluent-button size="small" (click)="page.set(page() + 1)">Mais antigas</fluent-button>
+        }
+        @for (message of items(); track message.id) {
+          @if ($index === 0 || day(message) !== day(items()[$index - 1])) {
+            <p class="note">{{ day(message) }}</p>
+          }
+          <div class="bubble" [class.company]="message.fromCompany">
+            @if (message.photo) {
+              <app-chat-photo [source]="'/api/appointments/' + appointment() + '/messages/' + message.id + '/photo'" />
+            } @else if (message.location; as place) {
+              <a target="_blank" rel="noopener noreferrer" [href]="'https://www.google.com/maps?q=' + place.latitude + ',' + place.longitude">
+                <app-icon name="externalLink" /> Localização enviada
+              </a>
+            } @else {
+              <p>{{ message.text }}</p>
+            }
+            <small>{{ message.at | date: 'HH:mm' }}{{ message.delivered ? '' : ' · não entregue' }}</small>
+          </div>
+        } @empty {
+          <p class="note">Nenhuma mensagem guardada para este agendamento.</p>
+        }
+        @if (page() > 0) {
+          <fluent-button size="small" (click)="page.set(page() - 1)">Mais recentes</fluent-button>
+        }
+      }
+    </div>
+
+    <footer>
+      @if (error()) {
+        <span role="alert">{{ error() }}</span>
+      }
+      <fluent-button appearance="primary" (click)="download()" [attr.disabled]="downloading() || !items().length ? '' : null">
+        <app-icon slot="start" name="download" />
+        {{ downloading() ? 'Gerando…' : 'Baixar PNG' }}
+      </fluent-button>
+    </footer>
+  </section>
+</div>

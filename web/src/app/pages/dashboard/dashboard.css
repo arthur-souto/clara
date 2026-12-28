@@ -21,7 +21,8 @@ ul {
   background: var(--colorNeutralBackground1);
 }
 
-.indicators a {
+.indicators a,
+.indicators div {
   display: flex;
   flex: 1;
   flex-direction: column;

@@ -15,5 +15,27 @@ public record ReportEntry(
         LocalDate newDate,
         Shift newShift,
         String reason,
-        Instant answeredAt) {
+        Instant answeredAt,
+        ReportTracking tracking) {
+
+    public ReportEntry(
+            long number,
+            String customerName,
+            String phone,
+            String address,
+            LocalDate date,
+            Shift shift,
+            AppointmentOutcome outcome,
+            LocalDate newDate,
+            Shift newShift,
+            String reason,
+            Instant answeredAt) {
+        this(number, customerName, phone, address, date, shift, outcome, newDate, newShift, reason, answeredAt,
+                ReportTracking.NONE);
+    }
+
+    /** A reschedule request that already became a new appointment: nothing is left to do about this one. */
+    public boolean replaced() {
+        return tracking.rescheduledTo() != null;
+    }
 }

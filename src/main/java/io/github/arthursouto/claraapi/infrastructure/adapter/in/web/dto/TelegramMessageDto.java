@@ -1,4 +1,11 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.dto;
 
-public record TelegramMessageDto(TelegramChatDto chat, String text) {
+import java.util.List;
+
+public record TelegramMessageDto(
+        TelegramChatDto chat, String text, TelegramLocationDto location, List<TelegramPhotoDto> photo) {
+
+    public TelegramMessageDto(TelegramChatDto chat, String text) {
+        this(chat, text, null, null);
+    }
 }

@@ -1,19 +1,24 @@
 import '@fluentui/web-components/button/define.js';
 import '@fluentui/web-components/checkbox/define.js';
 import { DatePipe } from '@angular/common';
-import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, linkedSignal, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Appointment, formatDay, OUTCOME_LABELS, OUTCOMES } from '../../core/appointments';
+import { debounceTime } from 'rxjs';
+import { appointmentPage } from '../../core/appointment-search';
+import { formatDay, OUTCOME_LABELS, OUTCOMES } from '../../core/appointments';
 import { ClaraApi } from '../../core/clara-api';
 import { errorMessage } from '../../core/error-message';
 import { Features } from '../../core/features';
+import { Conversation } from '../../shared/conversation/conversation';
+import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
+import { Pager } from '../../shared/pager/pager';
 
 @Component({
   selector: 'app-appointments',
-  imports: [DatePipe, Icon],
+  imports: [Conversation, ConversationButton, DatePipe, Icon, Pager],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './appointments.html',
   styleUrl: './appointments.css',
@@ -25,7 +30,6 @@ export class AppointmentsPage {
   private readonly query = toSignal(this.route.queryParamMap);
 
   protected readonly devEndpoints = inject(Features).devEndpoints;
-  protected readonly appointments = httpResource<Appointment[]>(() => '/api/appointments');
   protected readonly search = signal('');
 
   /** A URL guarda o filtro, para o dashboard abrir a lista já filtrada e o "voltar" funcionar. */
@@ -33,20 +37,32 @@ export class AppointmentsPage {
     () => new Set<string>(this.query()?.get('situacao')?.split(',').filter((value) => value in OUTCOME_LABELS)),
   );
 
-  protected readonly filtered = computed(() => {
-    if (!this.appointments.hasValue()) {
-      return [];
-    }
-    const text = this.search().trim().toLocaleLowerCase('pt-BR');
-    const selected = this.selected();
-    return this.appointments
-      .value()
-      .filter((item) => !selected.size || selected.has(item.outcome))
-      .filter((item) =>
-        [item.customerName, item.phone, item.address].some((field) => field.toLocaleLowerCase('pt-BR').includes(text)),
-      );
-  });
+  protected readonly from = computed(() => this.query()?.get('de') ?? '');
+  protected readonly to = computed(() => this.query()?.get('ate') ?? '');
+  /** Os que já viraram um novo agendamento, que o dashboard não conta. */
+  protected readonly hideReplaced = computed(() => this.query()?.get('reagendados') === 'ocultar');
+  protected readonly invalidPeriod = computed(() => !!this.from() && !!this.to() && this.from() > this.to());
 
+  /** Espera a digitação parar antes de consultar o servidor. */
+  private readonly text = toSignal(toObservable(this.search).pipe(debounceTime(300)), { initialValue: '' });
+
+  private readonly filters = computed(() => ({
+    from: this.from(),
+    to: this.to(),
+    outcomes: [...this.selected()],
+    q: this.text().trim(),
+    extra: (this.hideReplaced() ? { hideReplaced: 'true' } : {}) as Record<string, string>,
+  }));
+  /** Volta à primeira página quando um filtro muda. */
+  protected readonly page = linkedSignal(() => {
+    this.filters();
+    return 0;
+  });
+  protected readonly appointments = appointmentPage(
+    computed(() => (this.invalidPeriod() ? undefined : { ...this.filters(), page: this.page() })),
+  );
+
+  protected readonly talking = signal<{ number: number; customerName: string } | null>(null);
   protected readonly links = signal<Record<number, string>>({});
   protected readonly copied = signal<number | null>(null);
   protected readonly error = signal('');
@@ -69,6 +85,25 @@ export class AppointmentsPage {
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { situacao: outcomes.join() || null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  protected setHideReplaced(checked: boolean): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { reagendados: checked ? 'ocultar' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  protected filterByDate(params: { de?: string | null; ate?: string | null }): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: params,
+      queryParamsHandling: 'merge',
       replaceUrl: true,
     });
   }

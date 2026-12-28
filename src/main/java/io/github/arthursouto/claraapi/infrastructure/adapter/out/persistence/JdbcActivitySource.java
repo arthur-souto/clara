@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.ActivitySource;
 import io.github.arthursouto.claraapi.domain.model.Activity;
 import io.github.arthursouto.claraapi.domain.model.Movement;
@@ -16,7 +18,7 @@ public class JdbcActivitySource implements ActivitySource {
               join instalacao i on i.id = m.instalacao_id
               join cliente c on c.id = i.cliente_id
              order by m.id desc
-             limit :limit""";
+             limit :size offset :offset""";
 
     private final JdbcClient jdbc;
 
@@ -25,15 +27,18 @@ public class JdbcActivitySource implements ActivitySource {
     }
 
     @Override
-    public List<Activity> findRecent(int limit) {
-        return jdbc.sql(QUERY)
-                .param("limit", limit)
+    public PageResult<Activity> findRecent(PageQuery page) {
+        long total = jdbc.sql("select count(*) from movimentacao").query(Long.class).single();
+        List<Activity> items = jdbc.sql(QUERY)
+                .param("size", page.size())
+                .param("offset", page.offset())
                 .query((row, number) -> new Activity(
                         row.getLong("id"),
                         row.getString("nome"),
                         toMovement(row.getString("tipo")),
                         row.getTimestamp("registrada_em").toInstant()))
                 .list();
+        return PageResult.of(items, total, page);
     }
 
     private static Movement toMovement(String column) {

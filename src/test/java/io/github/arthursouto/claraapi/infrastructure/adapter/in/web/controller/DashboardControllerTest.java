@@ -1,11 +1,10 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.in.ListActivitiesUseCase;
-import io.github.arthursouto.claraapi.application.port.in.ListAppointmentsUseCase;
 import io.github.arthursouto.claraapi.domain.model.Activity;
-import io.github.arthursouto.claraapi.domain.model.AppointmentOutcome;
 import io.github.arthursouto.claraapi.domain.model.Movement;
-import io.github.arthursouto.claraapi.domain.model.ReportFilter;
 import io.github.arthursouto.claraapi.infrastructure.config.TelegramProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +17,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Instant;
 import java.util.List;
 
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -37,27 +35,18 @@ class DashboardControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private ListAppointmentsUseCase listAppointments;
-
-    @MockitoBean
     private ListActivitiesUseCase listActivities;
 
     @Test
-    void listsTheFilteredAppointmentsWithoutCaching() throws Exception {
-        mockMvc.perform(get("/api/appointments").param("outcome", "PENDING"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"));
-
-        verify(listAppointments).list(new ReportFilter(null, null, AppointmentOutcome.PENDING));
-    }
-
-    @Test
-    void listsTheRecentActivities() throws Exception {
-        when(listActivities.recent(15)).thenReturn(List.of(
-                new Activity(7, "Ana", Movement.CONFIRMED, Instant.parse("2026-12-27T12:00:00Z"))));
+    void listsAPageOfTheRecentActivities() throws Exception {
+        var page = new PageQuery(0, 15);
+        when(listActivities.recent(page)).thenReturn(PageResult.of(List.of(
+                new Activity(7, "Ana", Movement.CONFIRMED, Instant.parse("2026-12-27T12:00:00Z"))), 1, page));
 
         mockMvc.perform(get("/api/activities"))
-                .andExpect(jsonPath("$[0].movement").value("CONFIRMED"))
-                .andExpect(jsonPath("$[0].at").value("2026-12-27T12:00:00Z"));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].movement").value("CONFIRMED"))
+                .andExpect(jsonPath("$.items[0].at").value("2026-12-27T12:00:00Z"));
     }
 }

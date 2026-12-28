@@ -25,9 +25,22 @@ describe('ClaraApi', () => {
     request.flush({ url: 'https://t.me/bot?start=x' });
   });
 
-  it('sends only the filled report filters', () => {
-    api.exportAppointments({ from: '2027-01-01', to: '', outcome: '' }).subscribe();
+  it('sends only the filled report filters, one parameter per situation', () => {
+    api
+      .exportAppointments({
+        from: '2027-01-01',
+        to: '',
+        outcome: ['PENDING', 'NO_ANSWER'],
+        shift: '',
+        q: '',
+        linked: 'false',
+        testCustomer: '',
+        hideReplaced: false,
+      })
+      .subscribe();
 
-    http.expectOne('/reports/appointments.xlsx?from=2027-01-01').flush(new Blob());
+    http
+      .expectOne('/reports/appointments.xlsx?from=2027-01-01&outcome=PENDING&outcome=NO_ANSWER&linked=false')
+      .flush(new Blob());
   });
 });

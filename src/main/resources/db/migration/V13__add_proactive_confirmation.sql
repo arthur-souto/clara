@@ -1,0 +1,13 @@
+-- When the bot sent the confirmation on its own, and the reminder after it.
+ALTER TABLE instalacao
+    ADD COLUMN confirmacao_enviada_em TIMESTAMPTZ,
+    ADD COLUMN lembrete_enviado_em    TIMESTAMPTZ;
+
+ALTER TABLE movimentacao DROP CONSTRAINT movimentacao_tipo_check;
+
+ALTER TABLE movimentacao ADD CONSTRAINT movimentacao_tipo_check CHECK (tipo IN (
+    'CADASTRO', 'CONVERSA_INICIADA', 'LINK_REABERTO', 'AGENDAMENTO_SELECIONADO', 'CONFIRMACAO',
+    'PEDIDO_REAGENDAMENTO', 'DIA_INFORMADO', 'TURNO_INFORMADO', 'REAGENDAMENTO_CONCLUIDO',
+    'MOTIVO_SOLICITADO', 'MOTIVO_REPETIDO', 'CANCELAMENTO', 'NAO_ENTENDIDO', 'ENCAMINHADO_ATENDENTE',
+    'CONFIRMACAO_ENVIADA', 'LEMBRETE_ENVIADO', 'SEM_RESPOSTA'
+));

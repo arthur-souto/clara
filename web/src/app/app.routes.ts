@@ -14,7 +14,9 @@ export const routes: Routes = [
     canActivate: [signedIn],
     children: [
       { path: '', component: Dashboard, title: 'Dashboard · Clara' },
+      { path: 'economia', loadComponent: () => import('./pages/savings/savings').then((m) => m.SavingsPage), title: 'Economia · Clara' },
       { path: 'agendamentos', loadComponent: () => import('./pages/appointments/appointments').then((m) => m.AppointmentsPage), title: 'Agendamentos · Clara' },
+      { path: 'despacho', loadComponent: () => import('./pages/dispatch/dispatch').then((m) => m.DispatchPage), title: 'Despacho · Clara' },
       {
         path: 'instalacoes/nova',
         loadComponent: () =>

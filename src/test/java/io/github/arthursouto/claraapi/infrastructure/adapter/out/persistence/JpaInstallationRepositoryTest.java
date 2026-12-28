@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.entity.CustomerEntity;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.entity.InstallationEntity;
 import org.springframework.data.domain.Limit;
@@ -34,7 +35,8 @@ class JpaInstallationRepositoryTest {
 
     private final InstallationJpaRepository installations = mock(InstallationJpaRepository.class);
     private final CustomerJpaRepository customers = mock(CustomerJpaRepository.class);
-    private final JpaInstallationRepository repository = new JpaInstallationRepository(installations, customers);
+    private final JpaInstallationRepository repository =
+            new JpaInstallationRepository(installations, customers, mock(JdbcClient.class));
 
     @Test
     void savesTheStateBeforeRecordingTheMovement() {

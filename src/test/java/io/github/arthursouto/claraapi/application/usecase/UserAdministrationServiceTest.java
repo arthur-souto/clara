@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
 import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
 import io.github.arthursouto.claraapi.application.port.out.RefreshTokenStore;
@@ -61,7 +62,7 @@ class UserAdministrationServiceTest {
 
     @Test
     void refusesWhoIsNotAnAdministrator() {
-        assertThatThrownBy(() -> service.list(OTHER)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.list(OTHER, "", false, new PageQuery(0, 50))).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.delete(OTHER, ADMIN)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.export(OTHER)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.importFile(OTHER, new byte[0])).isInstanceOf(ForbiddenException.class);
@@ -77,7 +78,7 @@ class UserAdministrationServiceTest {
 
     @Test
     void endsTheSessionsOfADeactivatedUser() {
-        when(administration.list()).thenReturn(List.of(
+        when(administration.findById(OTHER)).thenReturn(Optional.of(
                 new UserAccount(OTHER, "Ana", "ana@exemplo.com", false, false, false, Instant.now())));
 
         service.update(ADMIN, OTHER, new UserData("Ana", "ana@exemplo.com", false, false, false, null));

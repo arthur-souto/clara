@@ -21,6 +21,8 @@ O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev` e `/reports
 |---|---|
 | `/login` | entrada |
 | `/` | Dashboard: indicadores, situação e atividade recente |
+| `/despacho` | quem o técnico deve visitar, análise de foto e endereço, resultado das visitas |
+| `/economia` | economia estimada, visitas perdidas e custo por visita |
 | `/agendamentos` | lista com busca, filtros e o link de convite |
 | `/instalacoes/nova` | cadastro de teste, só quando a API está no perfil `dev` |
 | `/relatorios` | pré-visualização e download da planilha |
@@ -35,7 +37,7 @@ src/app
 ├── core       sessão, interceptor do token, usuário atual e chamadas à API
 ├── layout     cabeçalho e menu lateral
 ├── pages      uma pasta por tela
-└── shared     ícones e redução de imagem
+└── shared     ícones, paginação, janela da conversa e redução de imagem
 ```
 
 ## Design

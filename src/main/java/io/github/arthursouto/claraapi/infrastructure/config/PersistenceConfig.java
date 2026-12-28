@@ -1,5 +1,15 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAddressReviews;
+import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConversationArchive;
+import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcPhotoReviews;
+import io.github.arthursouto.claraapi.application.port.out.PhotoReviews;
+import io.github.arthursouto.claraapi.application.port.out.VisitLedger;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcVisitLedger;
+import io.github.arthursouto.claraapi.application.port.out.ConfirmationSchedule;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConfirmationSchedule;
 import io.github.arthursouto.claraapi.application.port.out.CustomerAdministration;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcCustomerAdministration;
 import io.github.arthursouto.claraapi.application.port.out.UserAdministration;
@@ -32,8 +42,8 @@ public class PersistenceConfig {
 
     @Bean
     InstallationRepository installationRepository(
-            InstallationJpaRepository installations, CustomerJpaRepository customers) {
-        return new JpaInstallationRepository(installations, customers);
+            InstallationJpaRepository installations, CustomerJpaRepository customers, JdbcClient jdbc) {
+        return new JpaInstallationRepository(installations, customers, jdbc);
     }
 
     @Bean
@@ -53,6 +63,11 @@ public class PersistenceConfig {
     }
 
     @Bean
+    ConfirmationSchedule confirmationSchedule(JdbcClient jdbc) {
+        return new JdbcConfirmationSchedule(jdbc);
+    }
+
+    @Bean
     ActivitySource activitySource(JdbcClient jdbc) {
         return new JdbcActivitySource(jdbc);
     }
@@ -63,7 +78,7 @@ public class PersistenceConfig {
     }
 
     @Bean
-    ReportSource reportSource(JdbcClient jdbc) {
+    JdbcReportSource reportSource(JdbcClient jdbc) {
         return new JdbcReportSource(jdbc);
     }
 
@@ -80,5 +95,25 @@ public class PersistenceConfig {
     @Bean
     CustomerAdministration customerAdministration(JdbcClient jdbc) {
         return new JdbcCustomerAdministration(jdbc);
+    }
+
+    @Bean
+    VisitLedger visitLedger(JdbcClient jdbc) {
+        return new JdbcVisitLedger(jdbc);
+    }
+
+    @Bean
+    PhotoReviews photoReviews(JdbcClient jdbc) {
+        return new JdbcPhotoReviews(jdbc);
+    }
+
+    @Bean
+    ConversationArchive conversationArchive(JdbcClient jdbc) {
+        return new JdbcConversationArchive(jdbc);
+    }
+
+    @Bean
+    AddressReviews addressReviews(JdbcClient jdbc) {
+        return new JdbcAddressReviews(jdbc);
     }
 }

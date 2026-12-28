@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Check;
+import io.github.arthursouto.claraapi.domain.model.Location;
+import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
@@ -73,6 +76,47 @@ class StartConversationServiceTest {
         }
 
         @Override
+        public boolean knowsPlace(InvitationCode code) {
+            return true;
+        }
+
+        @Override
+        public Optional<String> addressOf(InvitationCode code) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void saveAddressAnswer(InvitationCode code, boolean right) {
+        }
+
+        @Override
+        public void saveNewAddress(InvitationCode code, String address) {
+        }
+
+        @Override
+        public void saveLocation(InvitationCode code, Location location) {
+            
+        }
+
+        @Override
+        public void saveLandmark(InvitationCode code, String landmark) {
+            
+        }
+
+        @Override
+        public void saveCheck(InvitationCode code, Check check, boolean answer) {
+        }
+
+        @Override
+        public void savePhoto(InvitationCode code, String photoId) {
+        }
+
+        @Override
+        public void scheduleAgain(InvitationCode original, InvitationCode code, Reschedule when) {
+            throw new AssertionError("Starting a conversation does not reschedule");
+        }
+
+        @Override
         public void recordAnswer(InvitationCode code, CustomerAnswer answer) {
             throw new AssertionError("Starting a conversation records no answer");
         }
@@ -107,7 +151,7 @@ class StartConversationServiceTest {
                 sent.add(message);
             },
             processed,
-            "Acme");
+            "Acme", Recorders.into(new ArrayList<>()));
 
     @BeforeEach
     void storeInstallation() {

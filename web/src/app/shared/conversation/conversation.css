@@ -1,0 +1,104 @@
+/* As cores são as dos aplicativos, para a conversa ser reconhecida; não seguem o tema do painel. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(0 0 0 / 45%);
+}
+
+.chat {
+  --header: #517da2;
+  --wall: #d5e2eb;
+  --company: #effdde;
+  display: flex;
+  flex-direction: column;
+  width: min(460px, 100%);
+  background: var(--wall);
+  color: #111b21;
+}
+
+.chat[data-channel='WHATSAPP'] {
+  --header: #008069;
+  --wall: #efeae2;
+  --company: #d9fdd3;
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacingHorizontalM);
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+}
+
+header {
+  background: var(--header);
+  color: #fff;
+}
+
+header div {
+  display: flex;
+  flex-direction: column;
+}
+
+header span {
+  font-size: var(--fontSizeBase200);
+}
+
+footer {
+  justify-content: flex-end;
+  background: #fff;
+}
+
+.messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacingVerticalS);
+  overflow-y: auto;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+}
+
+.bubble {
+  max-width: 85%;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 12%);
+}
+
+.bubble.company {
+  align-self: flex-end;
+  background: var(--company);
+}
+
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble a {
+  color: inherit;
+}
+
+.bubble small {
+  display: block;
+  color: #667781;
+  text-align: right;
+}
+
+.note {
+  align-self: center;
+  margin: 0;
+  color: #54656f;
+  font-size: var(--fontSizeBase200);
+}
+
+.messages > fluent-button {
+  align-self: center;
+}

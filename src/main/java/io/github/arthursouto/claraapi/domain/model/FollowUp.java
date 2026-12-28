@@ -35,7 +35,8 @@ public enum FollowUp {
             case CANCELLATION_REQUESTED -> HANDLE_CANCELLATION;
             case RESCHEDULE_REQUESTED -> ARRANGE_NEW_DATE;
             case IN_SERVICE -> RETURN_CONTACT;
-            case NO_ANSWER -> CHASE_ANSWER;
+            // The bot already asked twice: on the day of the visit somebody has to call.
+            case NO_ANSWER -> date.isAfter(today) ? CHASE_ANSWER : CONFIRM_BY_PHONE;
             case PENDING -> pending(date, today);
         });
     }

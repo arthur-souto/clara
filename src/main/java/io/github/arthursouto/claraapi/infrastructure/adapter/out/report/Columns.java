@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.Place;
+import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
 import io.github.arthursouto.claraapi.domain.model.ReportEntry;
 
@@ -31,8 +33,54 @@ final class Columns {
     private static final Column ANSWERED =
             new Column("Respondido em", 18, Kind.DATE_TIME, ReportEntry::answeredAt);
 
+    // The summary formulas point at columns by letter, so new ones go at the end.
+    private static final Column FROM =
+            new Column("Reagendado de (Nº)", 20, Kind.NUMBER, entry -> entry.tracking().rescheduledFrom());
+    private static final Column TO =
+            new Column("Reagendado para (Nº)", 22, Kind.NUMBER, entry -> entry.tracking().rescheduledTo());
+    private static final Column ASKED =
+            new Column("Confirmação enviada em", 25, Kind.DATE_TIME, entry -> entry.tracking().confirmationSentAt());
+    private static final Column REMINDED =
+            new Column("Lembrete enviado em", 23, Kind.DATE_TIME, entry -> entry.tracking().reminderSentAt());
+    private static final Column DISPATCH =
+            new Column("Despacho", 14, Kind.CENTERED, entry -> Labels.of(Dispatch.of(entry.outcome(), entry.tracking().checklist().blocked())));
+    private static final Column LINKED =
+            new Column("Canal vinculado", 18, Kind.CENTERED, entry -> Labels.yesNo(entry.tracking().chatLinked()));
+    private static final Column TEST =
+            new Column("Cliente de teste", 18, Kind.CENTERED, entry -> Labels.yesNo(entry.tracking().testCustomer()));
+    private static final Column COUNTED =
+            new Column("Conta nas taxas", 18, Kind.CENTERED, entry -> Labels.yesNo(!entry.replaced()));
+
+    private static final Column VISIT =
+            new Column("Visita", 30, Kind.TEXT, entry -> Labels.of(entry.tracking().visit()));
+
+    private static final Column LANDMARK = new Column("Ponto de referência", 36, Kind.LONG_TEXT,
+            entry -> entry.tracking().place() == null ? null : entry.tracking().place().landmark());
+    private static final Column MAP =
+            new Column("Localização (mapa)", 52, Kind.TEXT, entry -> map(entry.tracking().place()));
+
+    private static String map(Place place) {
+        return place == null || place.latitude() == null ? null
+                : "https://www.google.com/maps?q=" + place.latitude() + "," + place.longitude();
+    }
+
+    private static final Column ADULT = new Column("Adulto presente", 18, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().adultPresent()));
+    private static final Column POWER = new Column("Ponto de energia", 19, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().powerOutlet()));
+    private static final Column ADDRESS_RIGHT = new Column("Endereço confirmado", 20, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().addressRight()));
+    private static final Column NEW_ADDRESS = new Column("Endereço informado", 40, Kind.TEXT,
+            entry -> entry.tracking().checklist().newAddress());
+    private static final Column ACCESS = new Column("Acesso liberado", 18, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().access()));
+    private static final Column PHOTO =
+            new Column("Foto", 22, Kind.TEXT, entry -> Labels.of(entry.tracking().checklist().photo()));
+
     static final List<Column> ALL = List.of(
-            NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED);
+            NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
+            FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT,
+            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO);
 
     private Columns() {
     }

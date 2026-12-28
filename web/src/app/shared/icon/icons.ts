@@ -21,8 +21,12 @@ import pencil from 'lucide-static/icons/pencil.svg';
 import trash from 'lucide-static/icons/trash-2.svg';
 import shield from 'lucide-static/icons/shield.svg';
 import contact from 'lucide-static/icons/contact.svg';
+import piggyBank from 'lucide-static/icons/piggy-bank.svg';
+import messageCircle from 'lucide-static/icons/message-circle.svg';
 
 export const ICONS = {
+  piggyBank,
+  messageCircle,
   layoutDashboard,
   calendarDays,
   calendarPlus,

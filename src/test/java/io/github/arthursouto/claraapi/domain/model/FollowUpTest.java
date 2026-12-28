@@ -19,6 +19,13 @@ class FollowUpTest {
     }
 
     @Test
+    void asksForACallWhenWhoDidNotAnswerIsVisitedToday() {
+        assertThat(FollowUp.of(AppointmentOutcome.NO_ANSWER, TODAY, TODAY)).contains(FollowUp.CONFIRM_BY_PHONE);
+        assertThat(FollowUp.of(AppointmentOutcome.NO_ANSWER, TODAY.plusDays(1), TODAY))
+                .contains(FollowUp.CHASE_ANSWER);
+    }
+
+    @Test
     void asksNothingForAConfirmedVisit() {
         assertThat(FollowUp.of(AppointmentOutcome.CONFIRMED, TODAY, TODAY)).isEmpty();
     }

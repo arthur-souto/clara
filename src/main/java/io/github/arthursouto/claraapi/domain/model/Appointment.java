@@ -4,6 +4,7 @@ package io.github.arthursouto.claraapi.domain.model;
 public record Appointment(long number, Installation installation) {
 
     public boolean pending() {
-        return installation.status() == InstallationStatus.PENDING;
+        return installation.status() == InstallationStatus.PENDING
+                || installation.status() == InstallationStatus.NO_ANSWER;
     }
 }

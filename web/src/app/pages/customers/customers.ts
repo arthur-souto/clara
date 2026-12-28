@@ -2,13 +2,16 @@ import '@fluentui/web-components/button/define.js';
 import '@fluentui/web-components/checkbox/define.js';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, ElementRef, inject, signal } from '@angular/core';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, ElementRef, inject, linkedSignal, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { debounceTime, firstValueFrom } from 'rxjs';
 import { CustomerAccount, CustomersApi } from '../../core/customers-api';
 import { errorMessage } from '../../core/error-message';
+import { Page } from '../../core/page';
 import { ImportProblem } from '../../core/users-api';
 import { Icon } from '../../shared/icon/icon';
+import { Pager } from '../../shared/pager/pager';
 
 const KNOWN_ERRORS: Record<string, string> = {
   'This phone is already in use': 'Este telefone já é de outro cliente.',
@@ -30,7 +33,7 @@ const notBlank = Validators.pattern(/\S/);
 
 @Component({
   selector: 'app-customers',
-  imports: [DatePipe, Icon, ReactiveFormsModule],
+  imports: [DatePipe, Icon, Pager, ReactiveFormsModule],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './customers.html',
   styleUrl: '../admin/admin.css',
@@ -38,20 +41,28 @@ const notBlank = Validators.pattern(/\S/);
 export class CustomersPage {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly api = inject(CustomersApi);
-  protected readonly customers = httpResource<CustomerAccount[]>(() => '/api/admin/customers');
-
   protected readonly search = signal('');
   protected readonly onlyMessaged = signal(false);
   protected readonly onlyTest = signal(false);
-  protected readonly rows = computed(() => {
-    const text = this.search().trim().toLocaleLowerCase('pt-BR');
-    return (this.customers.hasValue() ? this.customers.value() : []).filter(
-      (customer) =>
-        (!this.onlyMessaged() || customer.messaged) &&
-        (!this.onlyTest() || customer.testCustomer) &&
-        `${customer.name} ${customer.phone} ${customer.address}`.toLocaleLowerCase('pt-BR').includes(text),
-    );
+  /** Espera a digitação parar antes de consultar o servidor. */
+  private readonly text = toSignal(toObservable(this.search).pipe(debounceTime(300)), { initialValue: '' });
+  /** Volta à primeira página quando um filtro muda. */
+  protected readonly page = linkedSignal(() => {
+    this.text();
+    this.onlyMessaged();
+    this.onlyTest();
+    return 0;
   });
+  protected readonly customers = httpResource<Page<CustomerAccount>>(() => ({
+    url: '/api/admin/customers',
+    params: {
+      q: this.text().trim(),
+      onlyMessaged: this.onlyMessaged(),
+      onlyTest: this.onlyTest(),
+      page: this.page(),
+    },
+  }));
+  protected readonly rows = computed(() => (this.customers.hasValue() ? this.customers.value().items : []));
 
   protected readonly flags: { name: Flag; label: string }[] = [
     { name: 'testCustomer', label: 'Cliente de teste' },

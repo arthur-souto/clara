@@ -20,7 +20,9 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 ### Dados pessoais (LGPD)
 
 - [ ] Definir quem acessa os dados dos clientes e por quanto tempo eles são guardados.
-- [ ] Limpar `mensagem_processada`: guarda o texto enviado, que pode conter o nome do cliente, e apagar o cliente não apaga essas linhas.
+- [ ] Limpar `mensagem_processada`: guarda o texto enviado, que pode conter o nome do cliente, e hoje só sai quando o cliente é excluído.
+- [ ] Definir o prazo para apagar conversas, fotos e localizações guardadas.
+- [ ] **Valor de evidência:** a imagem da conversa não tem assinatura nem código de verificação que mostre se foi editada.
 - [x] Excluir um cliente a pedido, pela área do administrador.
 
 ### Infraestrutura
@@ -34,7 +36,8 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 - [ ] **RF01, cadastro de instalações:** importar a planilha do operador. Hoje a importação cobre clientes, não instalações.
 - [ ] **Respeitar "Não contatar":** hoje é só um marcador.
 - [ ] **Canal:** no Telegram o bot não inicia a conversa; o cliente precisa abrir o link. Para enviar a partir do telefone, o caminho é a API oficial do WhatsApp, que pode ter custo por mensagem.
-- [ ] **RF07, cliente não responde:** lembrete após 30 minutos, status `SEM_RESPOSTA` e aviso ao operador.
+- [ ] **Aviso ao operador (RF07):** o lembrete e o `SEM_RESPOSTA` existem, mas o operador só vê no painel.
+- [ ] **Envio em lotes:** a confirmação automática não tem limite por rodada.
 - [ ] **Aviso ao atendente:** "em atendimento" é só um status. Ninguém é avisado, embora o bot diga ao cliente que um atendente vai continuar.
 - [ ] **Confirmação do reagendamento:** o bot registra o dia e o turno pedidos, mas não consulta a agenda nem há como a empresa aprovar ou recusar a nova data.
 
@@ -49,4 +52,4 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 - [ ] Opção de voltar quando o cliente digita `2` ou `3` por engano.
 - [ ] Permitir cancelar um agendamento já confirmado.
-- [ ] Responder a fotos, figurinhas e áudios; hoje o bot só lê texto.
+- [ ] Responder a áudios, figurinhas e documentos; hoje o bot lê texto, fotos e localização.
