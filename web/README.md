@@ -25,6 +25,8 @@ O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev` e `/reports
 | `/instalacoes/nova` | cadastro de teste, só quando a API está no perfil `dev` |
 | `/relatorios` | pré-visualização e download da planilha |
 | `/usuario` | nome, e-mail e foto |
+| `/administrador` | usuários, marcadores e Excel, só para administradores |
+| `/administrador/clientes` | clientes, marcadores e Excel, só para administradores |
 
 ## Onde fica cada coisa
 

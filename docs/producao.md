@@ -7,8 +7,10 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 ### Segurança
 
 - [x] **Autenticação** no relatório, na API do painel e no cadastro de teste.
-- [ ] **Perfis de acesso.** Todo usuário logado vê os dados de todos os clientes.
-- [ ] **Gestão de usuários:** cadastro, desativação e troca ou recuperação de senha. Hoje só existe o primeiro usuário.
+- [ ] **Perfis de acesso aos clientes.** Há o papel de administrador para os usuários, mas todo logado vê os dados de todos os clientes.
+- [x] **Gestão de usuários** pelo administrador.
+- [ ] **Recuperação e troca de senha** pela própria pessoa, e troca obrigatória da senha inicial.
+- [ ] **Registro de ações administrativas:** quem cadastrou, alterou ou excluiu cada conta.
 - [ ] **Chave JWT fixa** em um cofre de segredos, e um plano para trocá-la.
 - [ ] **Limite de tentativas compartilhado.** Hoje fica em memória, por instância. Atrás de um proxy que não seja local, ele precisa informar o endereço real do cliente.
 - [ ] **Perfil `dev` desligado.** Ele é só para teste: cadastra instalações e mostra links de convite.
@@ -19,7 +21,7 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 - [ ] Definir quem acessa os dados dos clientes e por quanto tempo eles são guardados.
 - [ ] Limpar `mensagem_processada`: guarda o texto enviado, que pode conter o nome do cliente, e apagar o cliente não apaga essas linhas.
-- [ ] Criar uma forma de excluir um cliente a pedido. Hoje é por SQL, apagando `resposta`, `instalacao` e `cliente` nessa ordem.
+- [x] Excluir um cliente a pedido, pela área do administrador.
 
 ### Infraestrutura
 
@@ -29,7 +31,8 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 ## Necessário para a operação
 
-- [ ] **RF01, cadastro de instalações:** importar a planilha do operador. Hoje só existe o cadastro de teste.
+- [ ] **RF01, cadastro de instalações:** importar a planilha do operador. Hoje a importação cobre clientes, não instalações.
+- [ ] **Respeitar "Não contatar":** hoje é só um marcador.
 - [ ] **Canal:** no Telegram o bot não inicia a conversa; o cliente precisa abrir o link. Para enviar a partir do telefone, o caminho é a API oficial do WhatsApp, que pode ter custo por mensagem.
 - [ ] **RF07, cliente não responde:** lembrete após 30 minutos, status `SEM_RESPOSTA` e aviso ao operador.
 - [ ] **Aviso ao atendente:** "em atendimento" é só um status. Ninguém é avisado, embora o bot diga ao cliente que um atendente vai continuar.

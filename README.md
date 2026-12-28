@@ -152,7 +152,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V11__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V13__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -221,11 +221,51 @@ chmod 600 keys/jwt-private.pem
 
 Sem a chave, o perfil `dev` usa uma temporária, e os tokens deixam de valer a cada reinício. A pasta `keys/` não vai para o git.
 
-**Primeiro usuário:** é criado a partir de `CLARA_ADMIN_EMAIL` e `CLARA_ADMIN_PASSWORD` (12 caracteres ou mais), só enquanto não houver nenhum. Depois disso, mudar essas variáveis não altera a conta. Ainda não há cadastro de outros usuários, troca de senha nem perfis de acesso.
+**Primeiro usuário:** é criado a partir de `CLARA_ADMIN_EMAIL` e `CLARA_ADMIN_PASSWORD` (12 caracteres ou mais), só enquanto não houver nenhum. Depois disso, mudar essas variáveis não altera a conta. Os demais são cadastrados na [administração de usuários](#administração-de-usuários). Ainda não há recuperação de senha.
 
 **Sessão:** dura 30 dias a partir do login, e renovar não estende o prazo. Reusar um `refreshToken` já trocado encerra a sessão, então o cliente deve fazer **uma renovação por vez**. O banco guarda só o hash do token. O logout não cancela o `accessToken` já emitido, que vale até expirar.
 
 **Tentativas:** após 5 erros do mesmo endereço na mesma conta em 15 minutos (ou 20 do endereço, ou 50 na conta), o login responde `429`. A contagem fica em memória: vale por instância e zera ao reiniciar.
+
+## Administração de usuários
+
+Na aba **Administrador** do painel, só para quem tem o papel de administrador. O primeiro usuário é administrador, e o papel é conferido no banco a cada chamada (`403` para os demais).
+
+| Marcador | Efeito |
+|---|---|
+| Administrador | acessa essa aba e as rotas `/api/admin/**` |
+| Teste | só identifica contas de teste, e permite filtrá-las; não muda permissões |
+| Ativo | desmarcado, a conta não entra nem renova a sessão. Um `accessToken` já emitido vale até expirar (até 15 minutos) |
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/admin/users` | lista os usuários |
+| `POST /api/admin/users` | cadastra: `name`, `email`, `password` (12 a 72), `admin`, `testUser`, `active` |
+| `PUT /api/admin/users/{id}` | altera; `password` vazia mantém a atual |
+| `DELETE /api/admin/users/{id}` | exclui a conta, as sessões e a foto |
+| `GET /api/admin/users.xlsx` | exporta, sem senhas |
+| `POST /api/admin/users/import` | importa um `.xlsx` enviado no corpo (até 1 MB e 200 linhas) |
+
+Ninguém altera ou exclui a própria conta por aqui (use **Usuário**), o que garante que sempre reste um administrador. Trocar a senha ou desativar encerra as sessões da pessoa.
+
+**Importação:** as colunas são `Nome`, `E-mail`, `Administrador`, `Teste`, `Ativo` (Sim ou Não) e `Senha`; só as duas primeiras são obrigatórias, e o arquivo exportado serve de modelo. E-mail novo cadastra, e-mail existente atualiza, e nada é excluído. Marcador em branco vale Não (Ativo vale Sim), inclusive ao atualizar. Sem senha, uma conta nova recebe uma gerada, mostrada uma única vez. Se alguma linha estiver errada, nada é importado.
+
+## Administração de clientes
+
+Em **Administrador → Clientes**: cadastro, edição, exclusão, marcadores e Excel dos clientes que recebem as mensagens. A lista mostra quem já conversa com o bot (abriu o convite) e a última movimentação.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/admin/customers` | lista os clientes |
+| `POST /api/admin/customers` | cadastra: `name`, `phone`, `address`, `testCustomer`, `doNotContact` |
+| `PUT /api/admin/customers/{id}` | altera os mesmos campos; o vínculo com o Telegram é mantido |
+| `DELETE /api/admin/customers/{id}` | apaga o cliente, os agendamentos, as respostas, o histórico e as mensagens guardadas |
+| `GET /api/admin/customers.xlsx` | exporta |
+| `POST /api/admin/customers/import` | importa um `.xlsx` enviado no corpo (até 1 MB e 2000 linhas) |
+
+Os marcadores **Teste** e **Não contatar** são só uma identificação: o bot continua respondendo a quem escrever.
+
+Na importação, as colunas `Nome`, `Telefone` e `Endereço` são obrigatórias; `Teste` e `Não contatar` são opcionais (em branco vale Não, inclusive ao atualizar). O telefone identifica o cliente e é comparado exatamente como está escrito. Se alguma linha estiver errada, nada é importado.
 
 ## Perfil e foto
 
