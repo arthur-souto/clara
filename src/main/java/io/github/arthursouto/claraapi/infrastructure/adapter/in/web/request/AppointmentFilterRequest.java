@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request;
 
+import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.AppointmentOutcome;
 import io.github.arthursouto.claraapi.domain.model.ReportFilter;
 import io.github.arthursouto.claraapi.domain.model.Shift;
@@ -17,9 +18,10 @@ public record AppointmentFilterRequest(
         String q,
         Boolean linked,
         Boolean testCustomer,
-        Boolean hideReplaced) {
+        Boolean hideReplaced,
+        Dispatch dispatch) {
 
     public ReportFilter toFilter() {
-        return new ReportFilter(from, to, outcome, shift, q, linked, testCustomer, Boolean.TRUE.equals(hideReplaced));
+        return new ReportFilter(from, to, outcome, shift, q, linked, testCustomer, Boolean.TRUE.equals(hideReplaced), dispatch);
     }
 }

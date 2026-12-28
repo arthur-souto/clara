@@ -114,9 +114,24 @@ public record Installation(
         return moveTo(InstallationStatus.RESCHEDULE_REQUESTED, ConversationStep.FINISHED);
     }
 
+    public Installation askAddress() {
+        require(status == InstallationStatus.CONFIRMED && step == ConversationStep.FINISHED,
+                "Only a confirmed installation is asked about the address");
+        return moveTo(status, ConversationStep.AWAITING_ADDRESS);
+    }
+
+    public Installation askNewAddress() {
+        require(step == ConversationStep.AWAITING_ADDRESS, "Conversation is not awaiting the address");
+        return moveTo(status, ConversationStep.AWAITING_NEW_ADDRESS);
+    }
+
+    private boolean checkingAddress() {
+        return step == ConversationStep.AWAITING_ADDRESS || step == ConversationStep.AWAITING_NEW_ADDRESS;
+    }
+
     /** A confirmed visit goes on only to learn where exactly it is. */
     public Installation askLocation() {
-        require(status == InstallationStatus.CONFIRMED && step == ConversationStep.FINISHED,
+        require(status == InstallationStatus.CONFIRMED && (step == ConversationStep.FINISHED || checkingAddress()),
                 "Only a confirmed installation is asked for its location");
         return moveTo(status, ConversationStep.AWAITING_LOCATION);
     }
@@ -130,8 +145,30 @@ public record Installation(
         return moveTo(status, ConversationStep.AWAITING_LANDMARK);
     }
 
-    public Installation finishPlace() {
-        require(awaitingPlace(), "Conversation is not awaiting the location");
+    /** The last questions, after the confirmation or after the place. */
+    public Installation askChecklist() {
+        require(status == InstallationStatus.CONFIRMED
+                        && (step == ConversationStep.FINISHED || checkingAddress() || awaitingPlace()),
+                "Only a confirmed installation is asked about the place");
+        return moveTo(status, ConversationStep.AWAITING_ADULT);
+    }
+
+    public boolean awaitingChecklist() {
+        return step == ConversationStep.AWAITING_ADULT || step == ConversationStep.AWAITING_POWER
+                || step == ConversationStep.AWAITING_ACCESS || step == ConversationStep.AWAITING_PHOTO;
+    }
+
+    public Installation nextQuestion() {
+        return moveTo(status, switch (step) {
+            case AWAITING_ADULT -> ConversationStep.AWAITING_POWER;
+            case AWAITING_POWER -> ConversationStep.AWAITING_ACCESS;
+            case AWAITING_ACCESS -> ConversationStep.AWAITING_PHOTO;
+            default -> throw new BusinessRuleException("There is no next question");
+        });
+    }
+
+    public Installation finishChecklist() {
+        require(awaitingChecklist(), "Conversation is not asking about the place");
         return moveTo(status, ConversationStep.FINISHED);
     }
 

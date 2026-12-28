@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.Check;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
@@ -97,6 +98,38 @@ public class JpaInstallationRepository implements InstallationRepository {
     }
 
     @Override
+    public Optional<String> addressOf(InvitationCode code) {
+        return jdbc.sql("""
+                select c.endereco from instalacao i join cliente c on c.id = i.cliente_id
+                 where i.codigo_convite = :code and trim(c.endereco) <> ''""")
+                .param("code", code.value())
+                .query(String.class)
+                .optional();
+    }
+
+    @Override
+    public void saveAddressAnswer(InvitationCode code, boolean right) {
+        jdbc.sql("update instalacao set endereco_confirmado = :right where codigo_convite = :code")
+                .param("right", right)
+                .param("code", code.value())
+                .update();
+        if (!right) {
+            jdbc.sql("update cliente set latitude = null, longitude = null, ponto_referencia = null"
+                            + CUSTOMER_OF_CODE)
+                    .param("code", code.value())
+                    .update();
+        }
+    }
+
+    @Override
+    public void saveNewAddress(InvitationCode code, String address) {
+        jdbc.sql("update instalacao set endereco_informado = :address where codigo_convite = :code")
+                .param("address", address)
+                .param("code", code.value())
+                .update();
+    }
+
+    @Override
     public void saveLocation(InvitationCode code, Location location) {
         jdbc.sql("update cliente set latitude = :latitude, longitude = :longitude" + CUSTOMER_OF_CODE)
                 .param("latitude", location.latitude())
@@ -109,6 +142,27 @@ public class JpaInstallationRepository implements InstallationRepository {
     public void saveLandmark(InvitationCode code, String landmark) {
         jdbc.sql("update cliente set ponto_referencia = :landmark" + CUSTOMER_OF_CODE)
                 .param("landmark", landmark)
+                .param("code", code.value())
+                .update();
+    }
+
+    @Override
+    public void saveCheck(InvitationCode code, Check check, boolean answer) {
+        String column = switch (check) {
+            case ADULT_PRESENT -> "adulto_presente";
+            case POWER_OUTLET -> "ponto_energia";
+            case ACCESS -> "acesso_liberado";
+        };
+        jdbc.sql("update instalacao set " + column + " = :answer where codigo_convite = :code")
+                .param("answer", answer)
+                .param("code", code.value())
+                .update();
+    }
+
+    @Override
+    public void savePhoto(InvitationCode code, String photoId) {
+        jdbc.sql("update instalacao set foto_id = :photo, foto_situacao = 'PENDENTE' where codigo_convite = :code")
+                .param("photo", photoId)
                 .param("code", code.value())
                 .update();
     }

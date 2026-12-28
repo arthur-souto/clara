@@ -1,5 +1,17 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.usecase.ReviewAddressService;
+import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
+import io.github.arthursouto.claraapi.application.port.in.ReviewAddressUseCase;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.image.PngConversationImage;
+import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
+import io.github.arthursouto.claraapi.application.port.in.ReadConversationUseCase;
+import io.github.arthursouto.claraapi.application.usecase.ReadConversationService;
+import io.github.arthursouto.claraapi.application.usecase.SessionRecorder;
+import io.github.arthursouto.claraapi.application.port.out.PhotoSource;
+import io.github.arthursouto.claraapi.application.port.out.PhotoReviews;
+import io.github.arthursouto.claraapi.application.usecase.ReviewPhotoService;
+import io.github.arthursouto.claraapi.application.port.in.ReviewPhotoUseCase;
 import io.github.arthursouto.claraapi.application.port.out.VisitLedger;
 import io.github.arthursouto.claraapi.application.usecase.VisitService;
 import io.github.arthursouto.claraapi.application.port.in.SearchAppointmentsUseCase;
@@ -59,6 +71,7 @@ public class UseCaseConfig {
             TransactionRunner transaction,
             MessageSender messageSender,
             ProcessedMessages processed,
+            SessionRecorder recorder,
             ClaraProperties properties) {
         return new ReplyToMessageService(
                 installations,
@@ -66,7 +79,8 @@ public class UseCaseConfig {
                 messageSender,
                 processed,
                 properties.companyName(),
-                Clock.system(properties.timeZone()));
+                Clock.system(properties.timeZone()),
+                recorder);
     }
 
     @Bean
@@ -75,14 +89,32 @@ public class UseCaseConfig {
             TransactionRunner transaction,
             MessageSender messageSender,
             ProcessedMessages processed,
+            SessionRecorder recorder,
             ClaraProperties properties) {
         return new StartConversationService(
-                installations, transaction, messageSender, processed, properties.companyName());
+                installations, transaction, messageSender, processed, properties.companyName(), recorder);
     }
 
     @Bean
     VisitService visitService(VisitLedger ledger, UserRepository users, ClaraProperties properties) {
         return new VisitService(ledger, users, Clock.system(properties.timeZone()));
+    }
+
+    @Bean
+    ReviewPhotoUseCase reviewPhotoUseCase(
+            PhotoReviews reviews, PhotoSource source, ConversationArchive archive, UserRepository users) {
+        return new ReviewPhotoService(reviews, source, archive, users);
+    }
+
+    @Bean
+    SessionRecorder sessionRecorder(ConversationArchive archive, PhotoSource source, ClaraProperties properties) {
+        return new SessionRecorder(archive, source, Clock.system(properties.timeZone()));
+    }
+
+    @Bean
+    ReadConversationUseCase readConversationUseCase(ConversationArchive archive, ClaraProperties properties) {
+        return new ReadConversationService(
+                archive, new PngConversationImage(properties.companyName(), Clock.system(properties.timeZone())));
     }
 
     @Bean
@@ -97,12 +129,13 @@ public class UseCaseConfig {
             TransactionRunner transaction,
             MessageSender messageSender,
             ConfirmationProperties confirmations,
+            SessionRecorder recorder,
             ClaraProperties properties) {
         var settings = new SendConfirmationsService.Settings(properties.companyName(),
                 confirmations.reminderAfter(), confirmations.noAnswerAfter(),
                 confirmations.from(), confirmations.until());
         return new SendConfirmationsService(schedule, installations, transaction, messageSender, settings,
-                Clock.system(properties.timeZone()));
+                Clock.system(properties.timeZone()), recorder);
     }
 
     @Bean
@@ -148,5 +181,11 @@ public class UseCaseConfig {
     ManageCustomersUseCase manageCustomersUseCase(
             UserRepository users, CustomerAdministration customers, TransactionRunner transaction) {
         return new CustomerAdministrationService(users, customers, new ExcelCustomerSpreadsheet(), transaction);
+    }
+
+    @Bean
+    ReviewAddressUseCase reviewAddressUseCase(
+            AddressReviews reviews, TransactionRunner transaction, UserRepository users) {
+        return new ReviewAddressService(reviews, transaction, users);
     }
 }

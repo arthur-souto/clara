@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.time.Instant;
+import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.application.port.in.StartConversationUseCase;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
@@ -33,13 +36,16 @@ public class StartConversationService implements StartConversationUseCase {
     private final MessageSender messageSender;
     private final String companyName;
     private final ProcessedMessages processed;
+    private final SessionRecorder recorder;
 
     public StartConversationService(
             InstallationRepository installations,
             TransactionRunner transaction,
             MessageSender messageSender,
             ProcessedMessages processed,
-            String companyName) {
+            String companyName,
+            SessionRecorder recorder) {
+        this.recorder = recorder;
         this.processed = processed;
         this.installations = installations;
         this.transaction = transaction;
@@ -49,9 +55,25 @@ public class StartConversationService implements StartConversationUseCase {
 
     @Override
     public void start(long updateId, InvitationCode code, ChatId chatId) {
-        String answer = transaction.execute(
-                () -> AnswerOnce.answer(processed, chatId, updateId, () -> link(code, chatId)));
-        messageSender.send(new OutgoingMessage(chatId, new MessageText(answer)));
+        Instant received = recorder.now();
+        AtomicBoolean opened = new AtomicBoolean();
+        String answer = transaction.execute(() -> AnswerOnce.answer(processed, chatId, updateId, () -> {
+            String text = link(code, chatId, opened);
+            if (opened.get()) {
+                recorder.received(code, messageSender.channel(),
+                        new IncomingMessage(updateId, chatId, new MessageText("/start")), received);
+            }
+            return text;
+        }));
+        boolean delivered = false;
+        try {
+            messageSender.send(new OutgoingMessage(chatId, new MessageText(answer)));
+            delivered = true;
+        } finally {
+            if (opened.get()) {
+                recorder.sent(code, messageSender.channel(), answer, delivered);
+            }
+        }
     }
 
     @Override
@@ -59,9 +81,13 @@ public class StartConversationService implements StartConversationUseCase {
         messageSender.send(new OutgoingMessage(chatId, new MessageText(REFUSED_INVITATION)));
     }
 
-    private String link(InvitationCode code, ChatId chatId) {
+    private String link(InvitationCode code, ChatId chatId, AtomicBoolean opened) {
         return installations.findByCode(code)
                 .map(installation -> open(installation.linkTo(chatId)))
+                .map(installation -> {
+                    opened.set(true);
+                    return installation;
+                })
                 .map(this::greeting)
                 .orElse(UNKNOWN_INVITATION);
     }
@@ -75,6 +101,6 @@ public class StartConversationService implements StartConversationUseCase {
     }
 
     private String greeting(Installation installation) {
-        return ConversationMessages.question(installation, companyName);
+        return ConversationMessages.question(installation, companyName, installations);
     }
 }

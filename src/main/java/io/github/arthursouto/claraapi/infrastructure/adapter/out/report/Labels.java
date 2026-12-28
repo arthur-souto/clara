@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.report;
 
+import io.github.arthursouto.claraapi.domain.model.PhotoStatus;
 import io.github.arthursouto.claraapi.domain.model.Dispatch;
 import io.github.arthursouto.claraapi.domain.model.AppointmentOutcome;
 import io.github.arthursouto.claraapi.domain.model.FollowUp;
@@ -39,6 +40,21 @@ final class Labels {
             case SITE_NOT_READY -> "Perdida: local sem condições";
             case WRONG_ADDRESS -> "Perdida: endereço errado";
             case OTHER -> "Perdida: outro motivo";
+        };
+    }
+
+    static String answered(Boolean answer) {
+        return answer == null ? null : yesNo(answer);
+    }
+
+    static String of(PhotoStatus status) {
+        if (status == null) {
+            return null;
+        }
+        return switch (status) {
+            case PENDING -> "Aguardando análise";
+            case APPROVED -> "Aprovada";
+            case REJECTED -> "Reprovada";
         };
     }
 

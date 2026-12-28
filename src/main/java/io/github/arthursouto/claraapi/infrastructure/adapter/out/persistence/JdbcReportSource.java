@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.Dispatch;
+import io.github.arthursouto.claraapi.domain.model.PhotoStatus;
+import io.github.arthursouto.claraapi.domain.model.Checklist;
 import io.github.arthursouto.claraapi.domain.model.Place;
 import java.time.Instant;
 import io.github.arthursouto.claraapi.domain.model.ReportFilter;
@@ -31,6 +34,20 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
             exists (select 1 from movimentacao m
                      where m.instalacao_id = i.id and m.tipo = 'PEDIDO_REAGENDAMENTO')""";
 
+    /** Asked about the place and left something unsaid: still being asked, or gave up. */
+    private static final String UNANSWERED = """
+            (i.status = 'CONFIRMADA'
+             and (i.adulto_presente is null or i.ponto_energia is null or i.acesso_liberado is null)
+             and (i.etapa in ('AGUARDANDO_ENDERECO', 'AGUARDANDO_NOVO_ENDERECO', 'AGUARDANDO_LOCALIZACAO', 'AGUARDANDO_REFERENCIA', 'AGUARDANDO_ADULTO',
+                              'AGUARDANDO_ENERGIA', 'AGUARDANDO_ACESSO')
+                  or exists (select 1 from movimentacao m
+                              where m.instalacao_id = i.id and m.tipo = 'CHECKLIST_DISPENSADO')))""";
+
+    private static final String BLOCKED = """
+            (i.endereco_confirmado is false or i.adulto_presente is false or i.ponto_energia is false or i.acesso_liberado is false
+             or coalesce(i.foto_situacao in ('PENDENTE', 'REPROVADA'), false)
+             or """ + " " + UNANSWERED + ")";
+
     private static final String SELECT = """
             select i.id, c.nome, c.telefone, c.endereco, i.data, i.turno, i.status,
                    r.novo_dia, r.novo_turno, r.motivo,
@@ -43,13 +60,17 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                    (select n.id from instalacao n where n.reagendada_de = i.id) as reagendada_para,
                    i.confirmacao_enviada_em, i.lembrete_enviado_em,
                    c.chat_id is not null as vinculado, c.teste, i.visita_resultado,
-                   c.latitude, c.longitude, c.ponto_referencia
+                   c.latitude, c.longitude, c.ponto_referencia,
+                   i.adulto_presente, i.ponto_energia, i.acesso_liberado, i.foto_situacao,
+                   i.endereco_confirmado, i.endereco_informado,
+                   (select count(*) from mensagem g where g.instalacao_id = i.id) as mensagens,
+                   %s as sem_resposta
               from instalacao i
               join cliente c on c.id = i.cliente_id
               left join lateral (select * from resposta
                                   where instalacao_id = i.id
                                   order by id desc limit 1) r on true
-            """.formatted(ASKED_TO_RESCHEDULE);
+            """.formatted(ASKED_TO_RESCHEDULE, UNANSWERED);
 
     private static final String NOT_REPLACED = "not exists (select 1 from instalacao n where n.reagendada_de = i.id)";
 
@@ -115,7 +136,7 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
             params.put("to", search.to());
         }
         if (!search.outcomes().isEmpty()) {
-            where.add(outcomeCondition(search.outcomes(), params));
+            where.add(outcomeCondition(search.outcomes(), "statuses", params));
         }
         if (!search.text().isEmpty()) {
             where.add("(c.nome ilike :text or c.telefone ilike :text or c.endereco ilike :text)");
@@ -132,20 +153,36 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
         if (search.testCustomer() != null) {
             where.add(search.testCustomer() ? "c.teste" : "not c.teste");
         }
+        if (search.dispatch() != null) {
+            where.add(dispatchCondition(search.dispatch(), params));
+        }
         if (search.hideReplaced()) {
             where.add(NOT_REPLACED);
         }
         return where.toString();
     }
 
+    /** The same rule as {@link Dispatch#of}, where the data is. */
+    private static String dispatchCondition(Dispatch dispatch, Map<String, Object> params) {
+        String confirmed = "i.status = 'CONFIRMADA'";
+        return switch (dispatch) {
+            case GO -> "(" + confirmed + " and not " + BLOCKED + ")";
+            case CALL -> "(" + outcomeCondition(Set.of(AppointmentOutcome.PENDING, AppointmentOutcome.NO_ANSWER,
+                    AppointmentOutcome.IN_SERVICE), "toCall", params)
+                    + " or (" + confirmed + " and " + BLOCKED + "))";
+            case STAY -> outcomeCondition(Set.of(AppointmentOutcome.RESCHEDULE_REQUESTED,
+                    AppointmentOutcome.CANCELLATION_REQUESTED), "toStay", params);
+        };
+    }
+
     /** The inverse of {@link AppointmentOutcome#of}: an old reschedule request is stored as "in service". */
-    private static String outcomeCondition(Set<AppointmentOutcome> outcomes, Map<String, Object> params) {
+    private static String outcomeCondition(Set<AppointmentOutcome> outcomes, String name, Map<String, Object> params) {
         String inServiceForReschedule = "i.status = 'EM_ATENDIMENTO' and " + ASKED_TO_RESCHEDULE;
         List<String> statuses = outcomes.stream()
                 .map(outcome -> ConversationColumns.of(InstallationStatus.valueOf(outcome.name())))
                 .toList();
-        params.put("statuses", statuses);
-        String condition = "(i.status in (:statuses) and not (" + inServiceForReschedule + "))";
+        params.put(name, statuses);
+        String condition = "(i.status in (:" + name + ") and not (" + inServiceForReschedule + "))";
         return outcomes.contains(AppointmentOutcome.RESCHEDULE_REQUESTED)
                 ? "(" + condition + " or (" + inServiceForReschedule + "))"
                 : condition;
@@ -175,7 +212,26 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                         row.getBoolean("vinculado"),
                         row.getBoolean("teste"),
                         JdbcVisitLedger.result(row.getString("visita_resultado")),
-                        place(row)));
+                        place(row),
+                        checklist(row),
+                        row.getLong("mensagens")));
+    }
+
+    private static Checklist checklist(ResultSet row) throws SQLException {
+        String photo = row.getString("foto_situacao");
+        return new Checklist(
+                row.getObject("adulto_presente", Boolean.class),
+                row.getObject("ponto_energia", Boolean.class),
+                row.getObject("acesso_liberado", Boolean.class),
+                photo == null ? null : switch (photo) {
+                    case "PENDENTE" -> PhotoStatus.PENDING;
+                    case "APROVADA" -> PhotoStatus.APPROVED;
+                    case "REPROVADA" -> PhotoStatus.REJECTED;
+                    default -> throw new IllegalStateException("Unknown photo status: " + photo);
+                },
+                row.getBoolean("sem_resposta"),
+                row.getObject("endereco_confirmado", Boolean.class),
+                row.getString("endereco_informado"));
     }
 
     private static Place place(ResultSet row) throws SQLException {

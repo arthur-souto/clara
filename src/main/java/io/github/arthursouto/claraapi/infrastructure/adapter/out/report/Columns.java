@@ -43,7 +43,7 @@ final class Columns {
     private static final Column REMINDED =
             new Column("Lembrete enviado em", 23, Kind.DATE_TIME, entry -> entry.tracking().reminderSentAt());
     private static final Column DISPATCH =
-            new Column("Despacho", 14, Kind.CENTERED, entry -> Labels.of(Dispatch.of(entry.outcome())));
+            new Column("Despacho", 14, Kind.CENTERED, entry -> Labels.of(Dispatch.of(entry.outcome(), entry.tracking().checklist().blocked())));
     private static final Column LINKED =
             new Column("Canal vinculado", 18, Kind.CENTERED, entry -> Labels.yesNo(entry.tracking().chatLinked()));
     private static final Column TEST =
@@ -64,10 +64,23 @@ final class Columns {
                 : "https://www.google.com/maps?q=" + place.latitude() + "," + place.longitude();
     }
 
+    private static final Column ADULT = new Column("Adulto presente", 18, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().adultPresent()));
+    private static final Column POWER = new Column("Ponto de energia", 19, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().powerOutlet()));
+    private static final Column ADDRESS_RIGHT = new Column("Endereço confirmado", 20, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().addressRight()));
+    private static final Column NEW_ADDRESS = new Column("Endereço informado", 40, Kind.TEXT,
+            entry -> entry.tracking().checklist().newAddress());
+    private static final Column ACCESS = new Column("Acesso liberado", 18, Kind.CENTERED,
+            entry -> Labels.answered(entry.tracking().checklist().access()));
+    private static final Column PHOTO =
+            new Column("Foto", 22, Kind.TEXT, entry -> Labels.of(entry.tracking().checklist().photo()));
+
     static final List<Column> ALL = List.of(
             NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
             FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT,
-            LANDMARK, MAP);
+            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO);
 
     private Columns() {
     }

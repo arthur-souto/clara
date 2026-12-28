@@ -21,7 +21,8 @@ public record ReportFilter(
         String text,
         Boolean linked,
         Boolean testCustomer,
-        boolean hideReplaced) {
+        boolean hideReplaced,
+        Dispatch dispatch) {
 
     private static final int MAX_TEXT = 100;
 
@@ -37,6 +38,6 @@ public record ReportFilter(
     }
 
     public ReportFilter(LocalDate from, LocalDate to, AppointmentOutcome outcome) {
-        this(from, to, outcome == null ? Set.of() : Set.of(outcome), null, null, null, null, false);
+        this(from, to, outcome == null ? Set.of() : Set.of(outcome), null, null, null, null, false, null);
     }
 }

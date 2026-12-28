@@ -1,5 +1,11 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAddressReviews;
+import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConversationArchive;
+import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcPhotoReviews;
+import io.github.arthursouto.claraapi.application.port.out.PhotoReviews;
 import io.github.arthursouto.claraapi.application.port.out.VisitLedger;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcVisitLedger;
 import io.github.arthursouto.claraapi.application.port.out.ConfirmationSchedule;
@@ -94,5 +100,20 @@ public class PersistenceConfig {
     @Bean
     VisitLedger visitLedger(JdbcClient jdbc) {
         return new JdbcVisitLedger(jdbc);
+    }
+
+    @Bean
+    PhotoReviews photoReviews(JdbcClient jdbc) {
+        return new JdbcPhotoReviews(jdbc);
+    }
+
+    @Bean
+    ConversationArchive conversationArchive(JdbcClient jdbc) {
+        return new JdbcConversationArchive(jdbc);
+    }
+
+    @Bean
+    AddressReviews addressReviews(JdbcClient jdbc) {
+        return new JdbcAddressReviews(jdbc);
     }
 }

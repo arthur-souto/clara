@@ -6,9 +6,10 @@ public enum Dispatch {
     CALL,
     STAY;
 
-    public static Dispatch of(AppointmentOutcome outcome) {
+    /** A confirmed visit with a problem at the place is worth a call before going. */
+    public static Dispatch of(AppointmentOutcome outcome, boolean blocked) {
         return switch (outcome) {
-            case CONFIRMED -> GO;
+            case CONFIRMED -> blocked ? CALL : GO;
             case PENDING, NO_ANSWER, IN_SERVICE -> CALL;
             case RESCHEDULE_REQUESTED, CANCELLATION_REQUESTED -> STAY;
         };

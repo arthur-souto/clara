@@ -36,8 +36,14 @@ final class ConversationColumns {
             case AWAITING_SHIFT_RETRY -> "AGUARDANDO_TURNO_NOVAMENTE";
             case AWAITING_RESCHEDULE_REASON -> "AGUARDANDO_MOTIVO_REAGENDAR";
             case AWAITING_REASON -> "AGUARDANDO_MOTIVO";
+            case AWAITING_ADDRESS -> "AGUARDANDO_ENDERECO";
+            case AWAITING_NEW_ADDRESS -> "AGUARDANDO_NOVO_ENDERECO";
             case AWAITING_LOCATION -> "AGUARDANDO_LOCALIZACAO";
             case AWAITING_LANDMARK -> "AGUARDANDO_REFERENCIA";
+            case AWAITING_ADULT -> "AGUARDANDO_ADULTO";
+            case AWAITING_POWER -> "AGUARDANDO_ENERGIA";
+            case AWAITING_ACCESS -> "AGUARDANDO_ACESSO";
+            case AWAITING_PHOTO -> "AGUARDANDO_FOTO";
             case FINISHED -> "FINALIZADA";
         };
     }
@@ -72,6 +78,12 @@ final class ConversationColumns {
             case LOCATION_RECEIVED -> "LOCALIZACAO_RECEBIDA";
             case LANDMARK_RECEIVED -> "REFERENCIA_RECEBIDA";
             case LOCATION_SKIPPED -> "LOCALIZACAO_DISPENSADA";
+            case CHECK_ANSWERED -> "CHECKLIST_RESPONDIDO";
+            case CHECKLIST_SKIPPED -> "CHECKLIST_DISPENSADO";
+            case PHOTO_RECEIVED -> "FOTO_RECEBIDA";
+            case ADDRESS_CONFIRMED -> "ENDERECO_CONFIRMADO";
+            case ADDRESS_REJECTED -> "ENDERECO_CONTESTADO";
+            case ADDRESS_INFORMED -> "ENDERECO_INFORMADO";
         };
     }
 

@@ -14,7 +14,9 @@ public record ReportTracking(
         boolean chatLinked,
         boolean testCustomer,
         VisitResult visit,
-        Place place) {
+        Place place,
+        Checklist checklist,
+        long messages) {
 
-    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null, null);
+    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null, null, Checklist.NONE, 0);
 }

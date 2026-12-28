@@ -30,6 +30,12 @@ public final class TelegramUpdateMapper {
                     update.updateId(), new ChatId(message.chat().id()), new MessageText("(localização)"),
                     new Location(location.latitude(), location.longitude())));
         }
+        var photo = message.photo();
+        if (photo != null && !photo.isEmpty() && photo.getLast().fileId() != null) {
+            return Optional.of(new IncomingMessage(
+                    update.updateId(), new ChatId(message.chat().id()), new MessageText("(foto)"),
+                    null, photo.getLast().fileId()));
+        }
         if (message.text() == null) {
             return Optional.empty();
         }

@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.port.out;
 
+import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
 import java.util.List;
@@ -37,9 +38,22 @@ public interface InstallationRepository {
     /** Whether the customer already said where they are, so it is not asked again. */
     boolean knowsPlace(InvitationCode code);
 
+    /** The registered address of the customer, when there is one. */
+    Optional<String> addressOf(InvitationCode code);
+
+    /** A wrong address also forgets the location kept for the customer. */
+    void saveAddressAnswer(InvitationCode code, boolean right);
+
+    void saveNewAddress(InvitationCode code, String address);
+
     void saveLocation(InvitationCode code, Location location);
 
     void saveLandmark(InvitationCode code, String landmark);
+
+    void saveCheck(InvitationCode code, Check check, boolean answer);
+
+    /** The photo stays with the channel; only its identifier is kept, waiting for somebody to look at it. */
+    void savePhoto(InvitationCode code, String photoId);
 
     void recordAnswer(InvitationCode code, CustomerAnswer answer);
 }

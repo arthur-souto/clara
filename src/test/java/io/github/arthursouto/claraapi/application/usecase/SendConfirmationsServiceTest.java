@@ -151,6 +151,7 @@ class SendConfirmationsServiceTest {
         var settings = new SendConfirmationsService.Settings("Clara", Duration.ofMinutes(30),
                 Duration.ofMinutes(30), LocalTime.of(8, 0), LocalTime.of(20, 0));
         return new SendConfirmationsService(schedule, installations, transaction, sender, settings,
-                Clock.fixed(Instant.parse(instant), ZoneId.of("America/Sao_Paulo")));
+                Clock.fixed(Instant.parse(instant), ZoneId.of("America/Sao_Paulo")),
+                Recorders.into(new java.util.ArrayList<>()));
     }
 }

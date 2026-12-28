@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import java.time.Clock;
@@ -44,8 +45,13 @@ class ReplyToMessageServiceTest {
             InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION);
     private final List<CustomerAnswer> answers = new ArrayList<>();
     private boolean knownPlace = true;
+    private String address;
+    private final List<String> newAddresses = new ArrayList<>();
     private final List<Location> locations = new ArrayList<>();
     private final List<String> landmarks = new ArrayList<>();
+    private final Map<Check, Boolean> checks = new HashMap<>();
+    private final List<String> photos = new ArrayList<>();
+    private final List<String> kept = new ArrayList<>();
     private final List<Reschedule> scheduledAgain = new ArrayList<>();
     private final List<String> sent = new ArrayList<>();
     private final List<Movement> movements = new ArrayList<>();
@@ -85,6 +91,23 @@ class ReplyToMessageServiceTest {
         }
 
         @Override
+        public Optional<String> addressOf(InvitationCode code) {
+            return Optional.ofNullable(address);
+        }
+
+        @Override
+        public void saveAddressAnswer(InvitationCode code, boolean right) {
+            if (!right) {
+                knownPlace = false;
+            }
+        }
+
+        @Override
+        public void saveNewAddress(InvitationCode code, String informed) {
+            newAddresses.add(informed);
+        }
+
+        @Override
         public void saveLocation(InvitationCode code, Location location) {
             locations.add(location);
         }
@@ -92,6 +115,16 @@ class ReplyToMessageServiceTest {
         @Override
         public void saveLandmark(InvitationCode code, String landmark) {
             landmarks.add(landmark);
+        }
+
+        @Override
+        public void saveCheck(InvitationCode code, Check check, boolean answer) {
+            checks.put(check, answer);
+        }
+
+        @Override
+        public void savePhoto(InvitationCode code, String photoId) {
+            photos.add(photoId);
         }
 
         @Override
@@ -126,7 +159,8 @@ class ReplyToMessageServiceTest {
     private long updates;
     private final ReplyToMessageService service = new ReplyToMessageService(
             repository, transaction, message -> sent.add(message.text().value()), processed, "Acme",
-            Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC));
+            Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC),
+            Recorders.into(kept));
 
     @Test
     void confirms() {
@@ -134,7 +168,8 @@ class ReplyToMessageServiceTest {
 
         assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
         assertThat(answers).containsExactly(CustomerAnswer.confirmed());
-        assertThat(sent).containsExactly("Perfeito! Estamos nos deslocando.");
+        assertThat(sent).hasSize(1);
+        assertThat(sent.getFirst()).startsWith("Perfeito, visita confirmada!").contains("adulto");
         assertThat(movements).containsExactly(Movement.CONFIRMED);
     }
 
@@ -147,11 +182,11 @@ class ReplyToMessageServiceTest {
                 ++updates, CHAT, new MessageText("(localização)"), new Location(-29.7, -51.1)));
         say("Portão azul ao lado da padaria");
 
-        assertThat(sent.getFirst()).startsWith("Perfeito! Estamos nos deslocando.").contains("localização");
+        assertThat(sent.getFirst()).startsWith("Perfeito, visita confirmada!").contains("localização");
         assertThat(locations).containsExactly(new Location(-29.7, -51.1));
         assertThat(landmarks).containsExactly("Portão azul ao lado da padaria");
         assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
-        assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_ADULT);
         assertThat(movements).containsExactly(
                 Movement.CONFIRMED, Movement.LOCATION_RECEIVED, Movement.LANDMARK_RECEIVED);
     }
@@ -165,9 +200,34 @@ class ReplyToMessageServiceTest {
         say("Pular.");
 
         assertThat(landmarks).isEmpty();
+        assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_ADULT);
+    }
+
+    @Test
+    void asksAboutThePlaceAndReceivesThePhoto() {
+        say("1");
+        say("sim");
+        say("talvez");
+        say("2");
+        say("Não");
+        say("segue");
+        service.reply(new IncomingMessage(++updates, CHAT, new MessageText("(foto)"), null, "file-1"));
+
+        assertThat(checks).containsExactlyInAnyOrderEntriesOf(
+                Map.of(Check.ADULT_PRESENT, true, Check.POWER_OUTLET, false, Check.ACCESS, false));
+        assertThat(photos).containsExactly("file-1");
         assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
         assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
         assertThat(sent.getLast()).isEqualTo("Tudo certo. Até a visita!");
+    }
+
+    @Test
+    void letsTheCustomerSkipTheQuestionsAboutThePlace() {
+        say("1");
+        say("pular");
+
+        assertThat(checks).isEmpty();
+        assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
     }
 
     @Test
@@ -178,6 +238,44 @@ class ReplyToMessageServiceTest {
         assertThat(locations).isEmpty();
         assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
         assertThat(movements).isEmpty();
+    }
+
+    @Test
+    void keepsTheMessagesOfTheSessionAndLeavesTheListsOut() {
+        say("/agendamentos");
+        say("3");
+        say("Mudei de ideia");
+
+        assertThat(kept).containsExactly(
+                "< 3", "> " + REASON_QUESTION,
+                "< Mudei de ideia", "> Obrigado por avisar. Registramos o seu pedido de cancelamento.");
+    }
+
+    @Test
+    void asksWhetherTheAddressIsRightAndGoesOnWhenItIs() {
+        address = "Rua A, 1";
+
+        say("1");
+        assertThat(sent.getLast()).contains("Rua A, 1", "O endereço está certo?");
+        say("talvez");
+        assertThat(sent.getLast()).contains("Rua A, 1");
+        say("1");
+
+        assertThat(sent.getLast()).contains("Haverá um adulto no local?");
+    }
+
+    @Test
+    void takesTheRightAddressWhenTheRegisteredOneIsWrong() {
+        address = "Rua A, 1";
+
+        say("1");
+        say("2");
+        say("sim");
+        assertThat(newAddresses).isEmpty();
+        say("Rua B, 2, Centro");
+
+        assertThat(newAddresses).containsExactly("Rua B, 2, Centro");
+        assertThat(sent.getLast()).contains("Um atendente vai conferir", "envie sua localização");
     }
 
     @Test
@@ -269,6 +367,7 @@ class ReplyToMessageServiceTest {
     @Test
     void saysWhenNothingIsPending() {
         say("1");
+        say("pular");
         say("qualquer coisa");
 
         assertThat(answers).containsExactly(CustomerAnswer.confirmed());
@@ -308,10 +407,11 @@ class ReplyToMessageServiceTest {
     @Test
     void doesNotReopenAnAnsweredAppointment() {
         say("1");
+        say("pular");
         say("/responder_7");
         say("/pendentes");
 
-        assertThat(movements).containsExactly(Movement.CONFIRMED);
+        assertThat(movements).containsExactly(Movement.CONFIRMED, Movement.CHECKLIST_SKIPPED);
         assertThat(sent).endsWith(
                 "Sua resposta para essa instalação já foi registrada.", "Você não tem agendamentos pendentes.");
     }

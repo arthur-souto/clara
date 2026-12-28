@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
@@ -80,6 +81,19 @@ class StartConversationServiceTest {
         }
 
         @Override
+        public Optional<String> addressOf(InvitationCode code) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void saveAddressAnswer(InvitationCode code, boolean right) {
+        }
+
+        @Override
+        public void saveNewAddress(InvitationCode code, String address) {
+        }
+
+        @Override
         public void saveLocation(InvitationCode code, Location location) {
             
         }
@@ -87,6 +101,14 @@ class StartConversationServiceTest {
         @Override
         public void saveLandmark(InvitationCode code, String landmark) {
             
+        }
+
+        @Override
+        public void saveCheck(InvitationCode code, Check check, boolean answer) {
+        }
+
+        @Override
+        public void savePhoto(InvitationCode code, String photoId) {
         }
 
         @Override
@@ -129,7 +151,7 @@ class StartConversationServiceTest {
                 sent.add(message);
             },
             processed,
-            "Acme");
+            "Acme", Recorders.into(new ArrayList<>()));
 
     @BeforeEach
     void storeInstallation() {

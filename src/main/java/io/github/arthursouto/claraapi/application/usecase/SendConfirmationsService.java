@@ -34,6 +34,7 @@ public class SendConfirmationsService implements SendConfirmationsUseCase {
     private final MessageSender messageSender;
     private final Settings settings;
     private final Clock clock;
+    private final SessionRecorder recorder;
 
     public SendConfirmationsService(
             ConfirmationSchedule schedule,
@@ -41,13 +42,15 @@ public class SendConfirmationsService implements SendConfirmationsUseCase {
             TransactionRunner transaction,
             MessageSender messageSender,
             Settings settings,
-            Clock clock) {
+            Clock clock,
+            SessionRecorder recorder) {
         this.schedule = schedule;
         this.installations = installations;
         this.transaction = transaction;
         this.messageSender = messageSender;
         this.settings = settings;
         this.clock = clock;
+        this.recorder = recorder;
     }
 
     /** Messages only go out between {@code from} and {@code until}, so nobody is woken up. */
@@ -109,8 +112,10 @@ public class SendConfirmationsService implements SendConfirmationsUseCase {
         String text = prefix + ConversationMessages.question(asked, settings.companyName());
         try {
             messageSender.send(new OutgoingMessage(asked.chatId(), new MessageText(text)));
+            recorder.sent(code, messageSender.channel(), text, true);
             return Delivery.SENT;
         } catch (MessageRejectedException exception) {
+            recorder.sent(code, messageSender.channel(), text, false);
             return Delivery.REJECTED;
         }
     }
