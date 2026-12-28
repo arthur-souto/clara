@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,17 +19,17 @@ class CreateFirstUserServiceTest {
     private final List<String> stored = new ArrayList<>();
     private final UserRepository users = new UserRepository() {
         @Override
-        public void update(long id, String name, String email) {
+        public void update(UUID id, String name, String email) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public java.util.Optional<io.github.arthursouto.claraapi.domain.model.StoredPhoto> findPhoto(long id) {
+        public java.util.Optional<io.github.arthursouto.claraapi.domain.model.StoredPhoto> findPhoto(UUID id) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void setPhoto(long id, io.github.arthursouto.claraapi.domain.model.StoredPhoto photo) {
+        public void setPhoto(UUID id, io.github.arthursouto.claraapi.domain.model.StoredPhoto photo) {
             throw new UnsupportedOperationException();
         }
 
@@ -38,7 +39,7 @@ class CreateFirstUserServiceTest {
         }
 
         @Override
-        public Optional<User> findById(long id) {
+        public Optional<User> findById(UUID id) {
             return Optional.empty();
         }
 

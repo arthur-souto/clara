@@ -2,22 +2,23 @@ package io.github.arthursouto.claraapi.application.port.out;
 
 import io.github.arthursouto.claraapi.domain.model.User;
 import io.github.arthursouto.claraapi.domain.model.StoredPhoto;
+import java.util.UUID;
 import java.util.Optional;
 
 public interface UserRepository {
 
     Optional<User> findByEmail(String email);
 
-    Optional<User> findById(long id);
+    Optional<User> findById(UUID id);
 
     boolean isEmpty();
 
     void add(String name, String email, String passwordHash);
 
-    void update(long id, String name, String email);
+    void update(UUID id, String name, String email);
 
-    Optional<StoredPhoto> findPhoto(long id);
+    Optional<StoredPhoto> findPhoto(UUID id);
 
     /** {@code null} removes the reference. */
-    void setPhoto(long id, StoredPhoto photo);
+    void setPhoto(UUID id, StoredPhoto photo);
 }

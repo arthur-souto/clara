@@ -17,7 +17,7 @@ public class JdbcRefreshTokenStore implements RefreshTokenStore {
     }
 
     @Override
-    public void add(long userId, UUID session, String tokenHash, Instant expiresAt) {
+    public void add(UUID userId, UUID session, String tokenHash, Instant expiresAt) {
         jdbc.sql("""
                         insert into refresh_token (usuario_id, sessao, token_hash, expira_em)
                         values (:user, :session, :hash, :expires)""")
@@ -36,7 +36,7 @@ public class JdbcRefreshTokenStore implements RefreshTokenStore {
                 .param("hash", tokenHash)
                 .query((row, number) -> new RefreshToken(
                         row.getLong("id"),
-                        row.getLong("usuario_id"),
+                        row.getObject("usuario_id", UUID.class),
                         row.getObject("sessao", UUID.class),
                         row.getTimestamp("expira_em").toInstant(),
                         row.getTimestamp("usado_em") != null,
@@ -63,7 +63,7 @@ public class JdbcRefreshTokenStore implements RefreshTokenStore {
     }
 
     @Override
-    public void deleteExpired(long userId, Instant now) {
+    public void deleteExpired(UUID userId, Instant now) {
         jdbc.sql("delete from refresh_token where usuario_id = :user and expira_em <= :now")
                 .param("user", userId)
                 .param("now", Timestamp.from(now))

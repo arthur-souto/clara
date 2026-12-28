@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SessionServiceTest {
 
-    private static final User ANA = new User(7, "Ana", "ana@exemplo.com", "senha");
+    private static final UUID ANA_ID = UUID.fromString("0b7c2f4e-9a51-4d0e-8a3f-2f6f1c9d7a11");
+
+    private static final User ANA = new User(ANA_ID, "Ana", "ana@exemplo.com", "senha");
 
     private final MovingClock clock = new MovingClock();
     private final MemoryStore store = new MemoryStore();
@@ -93,17 +95,17 @@ class SessionServiceTest {
     private static UserRepository users() {
         return new UserRepository() {
         @Override
-        public void update(long id, String name, String email) {
+        public void update(UUID id, String name, String email) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public java.util.Optional<io.github.arthursouto.claraapi.domain.model.StoredPhoto> findPhoto(long id) {
+        public java.util.Optional<io.github.arthursouto.claraapi.domain.model.StoredPhoto> findPhoto(UUID id) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public void setPhoto(long id, io.github.arthursouto.claraapi.domain.model.StoredPhoto photo) {
+        public void setPhoto(UUID id, io.github.arthursouto.claraapi.domain.model.StoredPhoto photo) {
             throw new UnsupportedOperationException();
         }
 
@@ -113,7 +115,7 @@ class SessionServiceTest {
             }
 
             @Override
-            public Optional<User> findById(long id) {
+            public Optional<User> findById(UUID id) {
                 return Optional.of(ANA);
             }
 
@@ -182,7 +184,7 @@ class SessionServiceTest {
         private final List<RefreshToken> tokens = new ArrayList<>();
 
         @Override
-        public void add(long userId, UUID session, String tokenHash, Instant expiresAt) {
+        public void add(UUID userId, UUID session, String tokenHash, Instant expiresAt) {
             hashes.add(tokenHash);
             tokens.add(new RefreshToken(tokens.size(), userId, session, expiresAt, false, false));
         }
@@ -210,7 +212,7 @@ class SessionServiceTest {
         }
 
         @Override
-        public void deleteExpired(long userId, Instant now) {
+        public void deleteExpired(UUID userId, Instant now) {
             // Not needed here: expired tokens are refused anyway.
         }
     }

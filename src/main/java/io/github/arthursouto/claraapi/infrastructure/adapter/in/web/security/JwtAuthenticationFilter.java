@@ -17,6 +17,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
+import java.util.UUID;
 import java.util.List;
 
 /**
@@ -48,11 +49,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             Jwt jwt = decoder.decode(token);
             AuthenticatedUser user = new AuthenticatedUser(
-                    Long.parseLong(jwt.getSubject()), jwt.getClaimAsString("name"), jwt.getClaimAsString("email"));
+                    UUID.fromString(jwt.getSubject()), jwt.getClaimAsString("name"), jwt.getClaimAsString("email"));
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(user, null, List.of()));
             SecurityContextHolder.setContext(context);
-        } catch (JwtException exception) {
+        } catch (JwtException | IllegalArgumentException exception) {
             // The token itself is never logged.
             JsonLog.warn(LOGGER, "Token rejected", "failure", new FailureLog(exception.getMessage()));
         }

@@ -14,11 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.doThrow;
@@ -30,6 +30,8 @@ import static org.mockito.Mockito.when;
 
 class ProfileServiceTest {
 
+    private static final UUID ANA_ID = UUID.fromString("0b7c2f4e-9a51-4d0e-8a3f-2f6f1c9d7a11");
+
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordHasher hasher = mock(PasswordHasher.class);
     private final PhotoStorage photos = mock(PhotoStorage.class);
@@ -37,35 +39,35 @@ class ProfileServiceTest {
 
     @BeforeEach
     void anExistingUser() {
-        when(users.findById(7)).thenReturn(Optional.of(new User(7, "Ana", "ana@exemplo.com", "hash")));
+        when(users.findById(ANA_ID)).thenReturn(Optional.of(new User(ANA_ID, "Ana", "ana@exemplo.com", "hash")));
         when(hasher.matches("certa", "hash")).thenReturn(true);
     }
 
     @Test
     void changesTheNameWithoutAPassword() {
-        service.update(7, " Ana Souza ", "ANA@exemplo.com", null);
+        service.update(ANA_ID, " Ana Souza ", "ANA@exemplo.com", null);
 
-        verify(users).update(7, "Ana Souza", "ana@exemplo.com");
+        verify(users).update(ANA_ID, "Ana Souza", "ana@exemplo.com");
     }
 
     @Test
     void changingTheEmailNeedsTheRightPassword() {
-        assertThatThrownBy(() -> service.update(7, "Ana", "nova@exemplo.com", null))
+        assertThatThrownBy(() -> service.update(ANA_ID, "Ana", "nova@exemplo.com", null))
                 .isInstanceOf(BusinessRuleException.class);
-        assertThatThrownBy(() -> service.update(7, "Ana", "nova@exemplo.com", "errada"))
+        assertThatThrownBy(() -> service.update(ANA_ID, "Ana", "nova@exemplo.com", "errada"))
                 .isInstanceOf(BusinessRuleException.class);
-        verify(users, never()).update(anyLong(), any(), any());
+        verify(users, never()).update(any(), any(), any());
 
-        service.update(7, "Ana", "nova@exemplo.com", "certa");
-        verify(users).update(7, "Ana", "nova@exemplo.com");
+        service.update(ANA_ID, "Ana", "nova@exemplo.com", "certa");
+        verify(users).update(ANA_ID, "Ana", "nova@exemplo.com");
     }
 
     @Test
     void refusesAnEmailOfSomeoneElse() {
         when(users.findByEmail("bia@exemplo.com"))
-                .thenReturn(Optional.of(new User(8, "Bia", "bia@exemplo.com", "x")));
+                .thenReturn(Optional.of(new User(UUID.randomUUID(), "Bia", "bia@exemplo.com", "x")));
 
-        assertThatThrownBy(() -> service.update(7, "Ana", "bia@exemplo.com", "certa"))
+        assertThatThrownBy(() -> service.update(ANA_ID, "Ana", "bia@exemplo.com", "certa"))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -74,32 +76,32 @@ class ProfileServiceTest {
         byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0};
         assertThat(ProfilePhoto.of(jpeg).contentType()).isEqualTo("image/jpeg");
 
-        assertThatThrownBy(() -> service.changePhoto(7, "<svg onload=alert(1)>".getBytes()))
+        assertThatThrownBy(() -> service.changePhoto(ANA_ID, "<svg onload=alert(1)>".getBytes()))
                 .isInstanceOf(BusinessRuleException.class);
-        assertThatThrownBy(() -> service.changePhoto(7, new byte[ProfilePhoto.MAX_BYTES + 1]))
+        assertThatThrownBy(() -> service.changePhoto(ANA_ID, new byte[ProfilePhoto.MAX_BYTES + 1]))
                 .isInstanceOf(BusinessRuleException.class);
         verify(photos, never()).put(any(), any());
     }
 
     @Test
     void replacesThePhotoAndOnlyThenDiscardsTheOldFile() {
-        when(users.findPhoto(7)).thenReturn(Optional.of(new StoredPhoto("users/7/old", "image/png")));
+        when(users.findPhoto(ANA_ID)).thenReturn(Optional.of(new StoredPhoto("users/" + ANA_ID + "/old", "image/png")));
 
-        service.changePhoto(7, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0});
+        service.changePhoto(ANA_ID, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0});
 
         InOrder order = inOrder(photos, users);
-        order.verify(photos).put(startsWith("users/7/"), any());
-        order.verify(users).setPhoto(eq(7L), any());
-        order.verify(photos).discard("users/7/old");
+        order.verify(photos).put(startsWith("users/" + ANA_ID + "/"), any());
+        order.verify(users).setPhoto(eq(ANA_ID), any());
+        order.verify(photos).discard("users/" + ANA_ID + "/old");
     }
 
     @Test
     void keepsTheOldPhotoWhenTheStorageFails() {
         doThrow(new StorageUnavailableException()).when(photos).put(any(), any());
 
-        assertThatThrownBy(() -> service.changePhoto(7, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))
+        assertThatThrownBy(() -> service.changePhoto(ANA_ID, new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))
                 .isInstanceOf(StorageUnavailableException.class);
-        verify(users, never()).setPhoto(anyLong(), any());
+        verify(users, never()).setPhoto(any(), any());
         verify(photos, never()).discard(any());
     }
 }

@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,7 +40,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @EnableConfigurationProperties(TelegramProperties.class)
 class SecurityTest {
 
-    private static final User ANA = new User(7, "Ana", "ana@exemplo.com", "hash");
+    private static final UUID ANA_ID = UUID.fromString("0b7c2f4e-9a51-4d0e-8a3f-2f6f1c9d7a11");
+
+    private static final User ANA = new User(ANA_ID, "Ana", "ana@exemplo.com", "hash");
 
     @Autowired
     private MockMvc mockMvc;
@@ -66,6 +69,26 @@ class SecurityTest {
     private io.github.arthursouto.claraapi.application.port.out.TransactionRunner transaction;
 
     @Test
+    void treatsATokenWithTheOldNumericIdAsNoToken() throws Exception {
+        var now = java.time.Instant.now();
+        var claims = org.springframework.security.oauth2.jwt.JwtClaimsSet.builder()
+                .issuer("clara-api")
+                .audience(java.util.List.of("clara"))
+                .subject("7")
+                .issuedAt(now)
+                .expiresAt(now.plusSeconds(60))
+                .build();
+        String old = encoder.encode(org.springframework.security.oauth2.jwt.JwtEncoderParameters.from(
+                        org.springframework.security.oauth2.jwt.JwsHeader
+                                .with(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256)
+                                .build(),
+                        claims))
+                .getTokenValue();
+
+        mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + old)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void signsInAndRecognisesTheUser() throws Exception {
         when(users.findByEmail("ana@exemplo.com")).thenReturn(Optional.of(ANA));
         when(hasher.matches("segredo", "hash")).thenReturn(true);
@@ -75,9 +98,9 @@ class SecurityTest {
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").isNotEmpty());
-        when(users.findById(7)).thenReturn(Optional.of(ANA));
+        when(users.findById(ANA_ID)).thenReturn(Optional.of(ANA));
         mockMvc.perform(get("/api/me").header("Authorization", "Bearer " + tokens.issue(ANA).value()))
-                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.id").value(ANA_ID.toString()))
                 .andExpect(jsonPath("$.email").value("ana@exemplo.com"));
     }
 

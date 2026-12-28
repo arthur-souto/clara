@@ -2,7 +2,7 @@ import { httpResource } from '@angular/common/http';
 import { computed, effect, Injectable, signal } from '@angular/core';
 
 export interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   hasPhoto: boolean;

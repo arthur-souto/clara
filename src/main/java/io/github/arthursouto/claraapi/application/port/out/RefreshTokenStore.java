@@ -7,7 +7,7 @@ import java.util.UUID;
 
 public interface RefreshTokenStore {
 
-    void add(long userId, UUID session, String tokenHash, Instant expiresAt);
+    void add(UUID userId, UUID session, String tokenHash, Instant expiresAt);
 
     Optional<RefreshToken> findByHash(String tokenHash);
 
@@ -16,5 +16,5 @@ public interface RefreshTokenStore {
 
     void revoke(UUID session, Instant at);
 
-    void deleteExpired(long userId, Instant now);
+    void deleteExpired(UUID userId, Instant now);
 }

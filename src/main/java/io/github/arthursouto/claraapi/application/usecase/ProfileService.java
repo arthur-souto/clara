@@ -28,13 +28,13 @@ public class ProfileService implements ProfileUseCase {
     }
 
     @Override
-    public Profile find(long userId) {
+    public Profile find(UUID userId) {
         User user = user(userId);
         return new Profile(user.id(), user.name(), user.email(), users.findPhoto(userId).isPresent());
     }
 
     @Override
-    public Profile update(long userId, String name, String email, String currentPassword) {
+    public Profile update(UUID userId, String name, String email, String currentPassword) {
         User user = user(userId);
         String newEmail = email.strip().toLowerCase(Locale.ROOT);
         boolean emailChanges = !newEmail.equals(user.email());
@@ -53,13 +53,13 @@ public class ProfileService implements ProfileUseCase {
     }
 
     @Override
-    public Optional<ProfilePhoto> photo(long userId) {
+    public Optional<ProfilePhoto> photo(UUID userId) {
         return users.findPhoto(userId).flatMap(stored -> photos.get(stored.key())
                 .map(content -> new ProfilePhoto(stored.contentType(), content)));
     }
 
     @Override
-    public void changePhoto(long userId, byte[] content) {
+    public void changePhoto(UUID userId, byte[] content) {
         ProfilePhoto photo = ProfilePhoto.of(content);
         Optional<StoredPhoto> previous = users.findPhoto(userId);
         // A new key each time: the old file is only removed once nothing points to it.
@@ -70,14 +70,14 @@ public class ProfileService implements ProfileUseCase {
     }
 
     @Override
-    public void removePhoto(long userId) {
+    public void removePhoto(UUID userId) {
         users.findPhoto(userId).ifPresent(old -> {
             users.setPhoto(userId, null);
             photos.discard(old.key());
         });
     }
 
-    private User user(long id) {
+    private User user(UUID id) {
         return users.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 }

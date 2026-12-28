@@ -7,6 +7,7 @@ import io.github.arthursouto.claraapi.domain.model.User;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import java.sql.Types;
+import java.util.UUID;
 import java.util.Optional;
 
 public class JdbcUserRepository implements UserRepository {
@@ -22,16 +23,16 @@ public class JdbcUserRepository implements UserRepository {
         return jdbc.sql("select id, nome, email, senha_hash from usuario where email = :email")
                 .param("email", email)
                 .query((row, number) -> new User(
-                        row.getLong("id"), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
+                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
                 .optional();
     }
 
     @Override
-    public Optional<User> findById(long id) {
+    public Optional<User> findById(UUID id) {
         return jdbc.sql("select id, nome, email, senha_hash from usuario where id = :id")
                 .param("id", id)
                 .query((row, number) -> new User(
-                        row.getLong("id"), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
+                        row.getObject("id", UUID.class), row.getString("nome"), row.getString("email"), row.getString("senha_hash")))
                 .optional();
     }
 
@@ -50,7 +51,7 @@ public class JdbcUserRepository implements UserRepository {
     }
 
     @Override
-    public void update(long id, String name, String email) {
+    public void update(UUID id, String name, String email) {
         try {
             jdbc.sql("update usuario set nome = :name, email = :email where id = :id")
                     .param("id", id)
@@ -64,7 +65,7 @@ public class JdbcUserRepository implements UserRepository {
     }
 
     @Override
-    public Optional<StoredPhoto> findPhoto(long id) {
+    public Optional<StoredPhoto> findPhoto(UUID id) {
         return jdbc.sql("select foto_chave, foto_tipo from usuario where id = :id and foto_chave is not null")
                 .param("id", id)
                 .query((row, number) -> new StoredPhoto(row.getString("foto_chave"), row.getString("foto_tipo")))
@@ -72,7 +73,7 @@ public class JdbcUserRepository implements UserRepository {
     }
 
     @Override
-    public void setPhoto(long id, StoredPhoto photo) {
+    public void setPhoto(UUID id, StoredPhoto photo) {
         jdbc.sql("update usuario set foto_chave = :key, foto_tipo = :type where id = :id")
                 .param("id", id)
                 .param("key", photo == null ? null : photo.key(), Types.VARCHAR)
