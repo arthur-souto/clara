@@ -1,0 +1,36 @@
+<header>
+  <button type="button" aria-label="Menu" aria-controls="menu" [attr.aria-expanded]="open()" (click)="toggle()">
+    <app-icon name="panelLeft" />
+  </button>
+  <a class="brand" routerLink="/"><span class="mark" aria-hidden="true">C</span>Clara</a>
+  @if (current()) {
+    <span class="crumb">{{ current() }}</span>
+  }
+</header>
+
+<div class="body">
+  <nav id="menu" aria-label="Principal" [hidden]="!open()">
+    @for (section of sections(); track section.title) {
+      <h2>{{ section.title }}</h2>
+      @for (item of section.items; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="matchPath"
+          (click)="chosen()"
+        >
+          <app-icon [name]="item.icon" />
+          {{ item.label }}
+        </a>
+      }
+    }
+  </nav>
+
+  <!-- Só o conteúdo rola; a barra e o menu ficam no lugar. Cada tela começa do topo. -->
+  <main #content>
+    <div class="content">
+      <router-outlet (activate)="content.scrollTop = 0" />
+    </div>
+  </main>
+</div>

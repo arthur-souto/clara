@@ -1,0 +1,37 @@
+fieldset {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingVerticalS) var(--spacingHorizontalL);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: var(--spacingVerticalXS);
+  padding: 0;
+  font-weight: var(--fontWeightSemibold);
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  cursor: pointer;
+}
+
+.invite {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  white-space: nowrap;
+}
+
+.invite a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalXS);
+  color: inherit;
+}

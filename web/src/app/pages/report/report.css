@@ -1,0 +1,4 @@
+.note {
+  margin: 0 0 var(--spacingVerticalM);
+  color: var(--colorNeutralForeground3);
+}

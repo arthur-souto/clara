@@ -1,0 +1,245 @@
+@import './token.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground1);
+  font-family: var(--fontFamilyBase);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+h1 {
+  margin: 0;
+  font-size: var(--fontSizeBase600);
+  line-height: var(--lineHeightBase600);
+}
+
+h1 + p {
+  margin: var(--spacingVerticalXXS) 0 0;
+  color: var(--colorNeutralForeground3);
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacingHorizontalM);
+}
+
+.card {
+  margin-top: var(--spacingVerticalL);
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
+  background: var(--colorNeutralBackground1);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusLarge);
+}
+
+/* Título do painel: faixa própria, separada do conteúdo. */
+.card > h2:first-child {
+  margin: calc(-1 * var(--spacingVerticalL)) calc(-1 * var(--spacingHorizontalL)) var(--spacingVerticalM);
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: var(--spacingVerticalSNudge) var(--spacingHorizontalM);
+  border-bottom: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  vertical-align: top;
+}
+
+th {
+  background: var(--colorNeutralBackground3);
+  border-bottom-color: var(--colorNeutralStroke1);
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightSemibold);
+  white-space: nowrap;
+}
+
+tbody tr:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+/* Cada situação define --tone, usado por marcadores, barras e indicadores. */
+[data-outcome='CONFIRMED'] {
+  --tone: var(--claraToneConfirmed);
+}
+
+[data-outcome='RESCHEDULE_REQUESTED'] {
+  --tone: var(--claraToneReschedule);
+}
+
+[data-outcome='CANCELLATION_REQUESTED'] {
+  --tone: var(--claraToneCancellation);
+}
+
+[data-outcome='IN_SERVICE'] {
+  --tone: var(--claraToneInService);
+}
+
+[data-outcome='NO_ANSWER'] {
+  --tone: var(--claraToneNoAnswer);
+}
+
+[data-outcome='PENDING'] {
+  --tone: var(--claraTonePending);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacingHorizontalSNudge);
+  white-space: nowrap;
+}
+
+.status::before {
+  content: '';
+  width: var(--claraStatusMarker);
+  height: var(--claraStatusMarker);
+  border-radius: var(--borderRadiusSmall);
+  background: var(--tone);
+}
+
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--spacingVerticalL) var(--spacingHorizontalL);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.field.wide,
+.actions {
+  grid-column: 1 / -1;
+}
+
+.field input,
+.field select {
+  appearance: none;
+  width: 100%;
+  height: var(--claraControlHeight);
+  padding: 0 var(--spacingHorizontalM);
+  background-color: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground1);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  box-shadow: none;
+  font: inherit;
+  font-weight: var(--fontWeightRegular);
+}
+
+.field select {
+  padding-right: var(--spacingHorizontalXXXL);
+  /* Seta desenhada com os tokens, no lugar da seta do sistema. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--colorNeutralForeground2) 50%),
+    linear-gradient(135deg, var(--colorNeutralForeground2) 50%, transparent 50%);
+  background-position:
+    right 17px center,
+    right 12px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+
+.field input:hover,
+.field select:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+}
+
+.field input:focus,
+.field select:focus {
+  outline: var(--strokeWidthThin) solid var(--colorNeutralForeground1);
+  border-color: var(--colorNeutralForeground1);
+}
+
+.field [aria-invalid='true'] {
+  outline: var(--strokeWidthThin) solid var(--claraToneError);
+  border-color: var(--claraToneError);
+}
+
+.hint {
+  color: var(--claraToneError);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightRegular);
+}
+
+.alert {
+  margin: var(--spacingVerticalL) 0 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalM);
+  border: var(--strokeWidthThin) solid var(--claraToneError);
+  border-left-width: var(--claraAccentBar);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--claraToneError);
+}
+
+/* Botões: mais altos, cantos quase retos e contorno definido. O estilo daqui vence o do componente. */
+fluent-button {
+  min-width: 0;
+  height: var(--claraControlHeight);
+  padding: 0 var(--spacingHorizontalL);
+  border-color: var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusLarge);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  white-space: nowrap;
+  transition:
+    background-color var(--durationFaster),
+    border-color var(--durationFaster),
+    transform var(--durationFaster);
+}
+
+fluent-button:hover {
+  border-color: var(--colorNeutralForeground1);
+}
+
+fluent-button:active {
+  transform: translateY(1px);
+}
+
+fluent-button[appearance='primary'] {
+  border-color: var(--colorBrandBackground);
+}
+
+fluent-button[appearance='primary']:hover {
+  border-color: var(--colorBrandBackgroundHover);
+}
+
+fluent-button[appearance='subtle'] {
+  border-color: transparent;
+}
+
+fluent-button[size='small'] {
+  height: var(--spacingVerticalXXXL);
+  padding: 0 var(--spacingHorizontalM);
+  font-size: var(--fontSizeBase200);
+}
+
+fluent-button[icon-only] {
+  width: var(--spacingVerticalXXXL);
+  padding: 0;
+}

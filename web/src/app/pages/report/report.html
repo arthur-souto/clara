@@ -1,0 +1,81 @@
+<h1>Relatório</h1>
+<p>Baixa os agendamentos em planilha. Sem filtros, vêm todos.</p>
+
+<form class="card form" [formGroup]="form" (ngSubmit)="submit()">
+  <label class="field">
+    De
+    <input type="date" formControlName="from" />
+  </label>
+
+  <label class="field">
+    Até
+    <input type="date" formControlName="to" />
+  </label>
+
+  <label class="field">
+    Situação
+    <select formControlName="outcome">
+      <option value="">Todas</option>
+      @for (outcome of outcomes; track outcome.value) {
+        <option [value]="outcome.value">{{ outcome.label }}</option>
+      }
+    </select>
+  </label>
+
+  <div class="actions">
+    <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+    <button type="submit" hidden></button>
+    <fluent-button appearance="primary" type="submit" [attr.disabled]="downloading() ? '' : null">
+      <app-icon slot="start" name="download" />
+      {{ downloading() ? 'Gerando…' : 'Baixar planilha' }}
+    </fluent-button>
+  </div>
+</form>
+
+@if (invalidPeriod()) {
+  <p class="alert" role="alert">A data inicial não pode ser depois da final.</p>
+}
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (!invalidPeriod()) {
+  <section class="card" aria-live="polite">
+    <h2>Pré-visualização</h2>
+    @if (preview.error()) {
+      <p>Não foi possível carregar a prévia.</p>
+    } @else if (!preview.hasValue()) {
+      <p>Carregando…</p>
+    } @else {
+      <p class="note">
+        {{ preview.value().length }} {{ preview.value().length === 1 ? 'agendamento' : 'agendamentos' }} na planilha.
+        @if (preview.value().length > previewLimit) {
+          Mostrando os {{ previewLimit }} primeiros.
+        }
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Instalação</th><th>Cliente</th><th>Telefone</th><th>Endereço</th><th>Situação</th><th>Nova data</th><th>Motivo</th></tr>
+          </thead>
+          <tbody>
+            @for (item of preview.value().slice(0, previewLimit); track item.number) {
+              <tr>
+                <td>{{ formatDay(item.date, item.shift) }}</td>
+                <td>{{ item.customerName }}</td>
+                <td>{{ item.phone }}</td>
+                <td>{{ item.address }}</td>
+                <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span></td>
+                <td>{{ item.newDate ? formatDay(item.newDate, item.newShift) : '—' }}</td>
+                <td>{{ item.reason || '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7">Nenhum agendamento com esses filtros.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+}

@@ -1,0 +1,83 @@
+<header class="page-header">
+  <h1>Agendamentos</h1>
+  <fluent-button (click)="appointments.reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
+</header>
+
+<div class="card form">
+  <label class="field">
+    Buscar
+    <input type="search" placeholder="Nome, telefone ou endereço" [value]="search()" (input)="search.set($any($event.target).value)" />
+  </label>
+  <fieldset>
+    <legend>Situação</legend>
+    @for (item of outcomes; track item.value) {
+      <label>
+        <fluent-checkbox [checked]="selected().has(item.value)" (change)="toggle(item.value, $any($event.target).checked)" />
+        <span class="status" [attr.data-outcome]="item.value">{{ item.label }}</span>
+      </label>
+    }
+    @if (selected().size) {
+      <fluent-button appearance="subtle" size="small" (click)="filterBy([])">Limpar filtro</fluent-button>
+    }
+  </fieldset>
+</div>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}
+
+@if (appointments.error()) {
+  <p class="alert" role="alert">Não foi possível carregar os agendamentos. Confira se a API está rodando.</p>
+} @else if (!appointments.hasValue()) {
+  <p role="status">Carregando…</p>
+} @else {
+  <section class="card">
+    <p role="status">{{ filtered().length }} de {{ appointments.value().length }} agendamentos</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Instalação</th><th>Cliente</th><th>Telefone</th><th>Endereço</th>
+            <th>Situação</th><th>Nova data</th><th>Motivo</th><th>Respondido em</th>
+            @if (devEndpoints()) {
+              <th>Convite</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of filtered(); track item.number) {
+            <tr>
+              <td>{{ formatDay(item.date, item.shift) }}</td>
+              <td>{{ item.customerName }}</td>
+              <td>{{ item.phone }}</td>
+              <td>{{ item.address }}</td>
+              <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span></td>
+              <td>{{ item.newDate ? formatDay(item.newDate, item.newShift) : '—' }}</td>
+              <td>{{ item.reason || '—' }}</td>
+              <td>{{ item.answeredAt ? (item.answeredAt | date: 'dd/MM/yyyy HH:mm') : '—' }}</td>
+              @if (devEndpoints()) {
+                <td>
+                  @if (links()[item.number]; as url) {
+                    <span class="invite">
+                      <fluent-button size="small" (click)="copy(item.number)">
+                        <app-icon slot="start" [name]="copied() === item.number ? 'check' : 'copy'" />
+                        {{ copied() === item.number ? 'Copiado' : 'Copiar' }}
+                      </fluent-button>
+                      <a [href]="url" target="_blank" rel="noopener"><app-icon name="externalLink" />Abrir</a>
+                    </span>
+                  } @else {
+                    <fluent-button size="small" (click)="showLink(item.number)" icon-only title="Ver link do convite" [attr.aria-label]="'Ver link do convite de ' + item.customerName">
+                      <app-icon name="link" />
+                    </fluent-button>
+                  }
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td colspan="9">Nenhum agendamento encontrado.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}

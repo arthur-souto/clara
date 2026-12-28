@@ -1,0 +1,70 @@
+<h1>Nova instalação</h1>
+<p>Cadastra o cliente e gera o convite do Telegram.</p>
+
+@if (inviteUrl()) {
+  <section class="card" role="status">
+    <p>Instalação cadastrada. Envie este link ao cliente:</p>
+    <p class="invite">
+      <a [href]="inviteUrl()" target="_blank" rel="noopener">{{ inviteUrl() }}</a>
+    </p>
+    <fluent-button (click)="copy()">
+      <app-icon slot="start" [name]="copied() ? 'check' : 'copy'" />
+      {{ copied() ? 'Link copiado' : 'Copiar link' }}
+    </fluent-button>
+  </section>
+}
+
+<form class="card form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label class="field wide">
+    Nome do cliente
+    <input formControlName="customerName" placeholder="Ex.: Maria da Silva" maxlength="120" [attr.aria-invalid]="invalid('customerName')" />
+    @if (invalid('customerName')) {
+      <span class="hint">Informe o nome.</span>
+    }
+  </label>
+
+  <label class="field">
+    Telefone
+    <input type="tel" formControlName="phone" placeholder="Ex.: 51 99999-0000" maxlength="20" [attr.aria-invalid]="invalid('phone')" />
+    @if (invalid('phone')) {
+      <span class="hint">Informe o telefone.</span>
+    }
+  </label>
+
+  <label class="field wide">
+    Endereço
+    <input formControlName="address" placeholder="Rua, número, bairro e cidade" maxlength="255" [attr.aria-invalid]="invalid('address')" />
+    @if (invalid('address')) {
+      <span class="hint">Informe o endereço.</span>
+    }
+  </label>
+
+  <label class="field">
+    Data da instalação
+    <input type="date" formControlName="date" [min]="minDate" [attr.aria-invalid]="invalid('date')" />
+    @if (invalid('date')) {
+      <span class="hint">Informe uma data a partir de hoje.</span>
+    }
+  </label>
+
+  <label class="field">
+    Turno
+    <select formControlName="shift">
+      <option value="MORNING">Manhã</option>
+      <option value="AFTERNOON">Tarde</option>
+    </select>
+  </label>
+
+  <div class="actions">
+    <!-- O Enter só envia o formulário se houver um botão nativo de envio. -->
+    <button type="submit" hidden></button>
+    <fluent-button appearance="primary" type="submit" [attr.disabled]="sending() ? '' : null">
+      <app-icon slot="start" name="calendarPlus" />
+      {{ sending() ? 'Cadastrando…' : 'Cadastrar' }}
+    </fluent-button>
+  </div>
+</form>
+
+@if (error()) {
+  <p class="alert" role="alert">{{ error() }}</p>
+}

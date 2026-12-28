@@ -1,0 +1,13 @@
+:host {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: var(--claraIconSize);
+  height: var(--claraIconSize);
+}
+
+/* Os SVGs vêm com 24px fixos. O traço usa a cor do texto. */
+:host ::ng-deep svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: var(--claraIconStroke);
+}
