@@ -2,9 +2,9 @@
 
 Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
-Hoje o bot atende o link de convite (`/start CODIGO`) e envia a confirmação com as três opções. Trata as respostas para confirmar (`1`), reagendar com novo dia, turno e motivo (`2`) e cancelar com motivo (`3`). O cliente também consulta os próprios agendamentos.
+O bot confirma a visita, pergunta o que pode fazer o técnico perder a viagem (endereço, localização e condições do local) e trata reagendamentos e cancelamentos. Ele pode [escrever sozinho](#confirmação-automática) na véspera e no dia. O cliente também consulta os próprios agendamentos.
 
-A empresa acompanha tudo por um [painel web](#front-end) com login: indicadores, agendamentos, cadastro de teste, [relatório em Excel](#relatório-em-excel) e o [perfil do usuário](#perfil-e-foto).
+A empresa acompanha tudo por um [painel web](#front-end) com login: indicadores, [despacho](#despacho), agendamentos, [conversas](#conversas), [economia](#economia), cadastro de teste, [relatório em Excel](#relatório-em-excel), [administração](#administração-de-usuários) e o [perfil do usuário](#perfil-e-foto).
 
 Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), com a arquitetura montada desde o primeiro commit.
 
@@ -31,7 +31,7 @@ io.github.arthursouto.claraapi
 │   └── usecase       implementação dos casos de uso
 └── infrastructure
     ├── adapter.in    webhook, API do painel, login e filtro de token
-    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC), Excel (Apache POI), senha e token, R2 (S3)
+    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC), Excel (Apache POI), imagem da conversa, senha e token, R2 (S3)
     ├── config        beans e propriedades
     └── logging       logs em JSON
 ```
@@ -90,8 +90,6 @@ Com `CLARA_CONFIRMATIONS_ENABLED=true`, o bot escreve sozinho na véspera ou no 
 
 Só recebe quem já vinculou o chat pelo link de convite e não está marcado como "não contatar". Quem já foi perguntado sobre uma instalação só recebe a próxima depois de resolver a primeira. A aplicação começa a enviar assim que sobe, por isso vem desligada.
 
-A tela **Despacho** do painel separa as visitas do dia em "Pode ir", "Ligar antes" e "Não vá".
-
 ## Bot do Telegram
 
 O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link de convite `https://t.me/USUARIO_DO_BOT?start=CODIGO` e tocar em **Iniciar**.
@@ -101,7 +99,7 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | `/start CODIGO` válido | vincula o chat ao cliente e envia a confirmação |
 | `/start CODIGO` desconhecido | avisa que não encontrou o convite |
 | `/start CODIGO` já usado por outro chat, ou de outro cliente num chat já vinculado | avisa que o convite não pode ser usado ali e registra `Invitation refused` |
-| `1` ou `sim`, com a confirmação pendente | marca como confirmada |
+| `1` ou `sim`, com a confirmação pendente | marca como confirmada e segue com as [perguntas sobre a visita](#depois-da-confirmação) |
 | `não`, com a confirmação pendente | pergunta se quer reagendar (`2`) ou cancelar (`3`); conta como não entendido |
 | `2`, com a confirmação pendente | pergunta o dia, o turno e o motivo, e registra o pedido de reagendamento |
 | data ou turno não entendido no reagendamento | explica (data passada, além de 90 dias ou não entendida) e pergunta de novo uma vez; depois marca como em atendimento |
@@ -110,7 +108,8 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | `/agendamentos` (ou `/start`, `menu`) | lista os agendamentos do chat, com o status |
 | `/pendentes` | lista só os que aguardam resposta |
 | `/responder_N` | pergunta sobre o agendamento `N`; o próximo `1`, `2` ou `3` vale para ele |
-| foto, áudio, figurinha e outras mensagens sem texto | nada |
+| foto ou localização | guarda, se for o que o bot pediu; senão repete a pergunta em aberto |
+| áudio, figurinha, documento e outras mensagens | nada |
 | saudação (`oi`, `ois`, `olá`, `bom dia`, `/ajuda`) com a conversa aberta | repete a pergunta e mostra os comandos, sem contar como não entendido |
 | qualquer outro texto sem conversa aberta | mostra os comandos |
 
@@ -166,7 +165,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V13__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V22__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -186,20 +185,33 @@ Depois do commit sai o log `Movement saved`, com o `installationId`. Os logs de 
 
 Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada `update_id`: no reenvio o bot manda o mesmo texto, sem mudar o estado. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
 
-## Localização do cliente
+## Depois da confirmação
 
-Depois que o cliente confirma, o bot pede a localização ou um ponto de referência (`pular` encerra). A resposta fica no cadastro do cliente, então não é pedida de novo, e aparece no Despacho (com o link do mapa) e na planilha. Mudar o endereço apaga o que foi informado sobre o anterior.
+Na ordem:
 
-## Checklist antes da visita
+1. **Endereço:** o bot mostra o endereço cadastrado e pergunta se está certo. Com "não", pede o endereço certo e apaga a localização guardada. O cadastro não muda sozinho.
+2. **Localização:** quando ainda não é conhecida, ou o endereço foi contestado, o bot pede a localização ou um ponto de referência. Fica no cadastro do cliente e não é pedida de novo. Mudar o endereço apaga o que foi informado sobre o anterior.
+3. **Checklist:** adulto presente, ponto de energia, acesso liberado e uma foto do local.
 
-Depois da confirmação (e da localização), o bot pergunta se haverá um adulto, se há ponto de energia, se o acesso está liberado e pede uma foto do local; `pular` encerra. No Despacho, uma visita confirmada com algum "não", ou com foto ainda não aprovada ou reprovada, vai para **Ligar antes**. Quem foi perguntado e não respondeu também vai para **Ligar antes**.
+`pular` encerra a etapa de localização ou o checklist. A pergunta do endereço precisa de "sim" ou "não".
 
-A foto é copiada para o banco quando chega. Só um administrador aprova ou reprova.
+A foto é copiada para o banco quando chega. Só um administrador aprova ou reprova a foto e decide, no Despacho, entre **Usar o novo endereço** e **Manter o atual**.
 
 | Rota | O que faz |
 |---|---|
 | `GET /api/appointments/{numero}/photo` | a foto enviada pelo cliente |
-| `PUT /api/appointments/{numero}/photo-review` | aprova ou reprova (`{"approved": true}`) |
+| `PUT /api/appointments/{numero}/photo-review` | aprova ou reprova (`{"approved": true}`), só administrador |
+| `PUT /api/appointments/{numero}/address-review` | usa o endereço informado ou mantém o cadastrado (`{"useNew": true}`), só administrador |
+
+## Despacho
+
+A tela **Despacho** separa as visitas do período:
+
+| Grupo | Quem entra |
+|---|---|
+| Pode ir | confirmadas, sem nada em aberto |
+| Ligar antes | sem resposta, pendentes e em atendimento; e confirmadas com algum "não" no checklist, foto sem aprovação, endereço contestado ou perguntas sobre o local sem resposta |
+| Não vá | pediram reagendamento ou cancelamento |
 
 ## Conversas
 
@@ -212,10 +224,6 @@ As mensagens de cada sessão de agendamento (convite, confirmação, reagendamen
 | `GET /api/appointments/{numero}/conversation.png` | a conversa como imagem (até as 200 últimas mensagens) |
 
 Apagar um cliente apaga as conversas e as fotos dele.
-
-## Endereço
-
-Depois que o cliente confirma, o bot mostra o endereço cadastrado e pergunta se está certo. Com "não", ele pede o endereço certo e a localização. O cadastro não muda sozinho: a visita vai para **Ligar antes** e, no Despacho, um administrador escolhe **Usar o novo endereço** ou **Manter o atual** (`PUT /api/appointments/{numero}/address-review`).
 
 ## Economia
 
@@ -238,7 +246,7 @@ Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de
 - **Resumo:** taxas de resposta e de confirmação e totais por situação, com filtro por turno e período.
 - **Ações pendentes:** quem precisa de contato, por prioridade, com o que fazer.
 - **Agenda:** situação de cada data e turno.
-- **Agendamentos:** todos os registros, filtráveis, com o despacho (pode ir, ligar antes ou não vá), o reagendamento que liga um registro ao outro, quando o bot enviou a confirmação e o lembrete, se o cliente tem canal vinculado e se é de teste.
+- **Agendamentos:** todos os registros, filtráveis, com o despacho (pode ir, ligar antes ou não vá), o reagendamento que liga um registro ao outro, quando o bot enviou a confirmação e o lembrete, se o cliente tem canal vinculado e se é de teste. Traz também o que o cliente informou sobre a visita (localização, checklist, foto e endereço) e o resultado registrado.
 
 Um pedido de reagendamento que já virou um novo agendamento continua listado, mas não entra nas taxas, na agenda do dia nem nas ações pendentes, para a instalação não contar duas vezes.
 
@@ -255,6 +263,7 @@ curl -fOJ localhost:8080/reports/appointments.xlsx -H "Authorization: Bearer $TO
 | `linked` | `true` ou `false`: cliente com ou sem canal no bot |
 | `testCustomer` | `true` ou `false`: só ou sem clientes de teste |
 | `hideReplaced` | `true` oculta o que já virou um novo agendamento |
+| `dispatch` | `GO`, `CALL` ou `STAY`: um grupo do [despacho](#despacho) |
 
 A planilha tem nome, telefone e endereço dos clientes e exige login. Os horários saem no fuso de `CLARA_TIME_ZONE` (padrão `America/Sao_Paulo`).
 
@@ -381,8 +390,9 @@ Detalhes em [web/README.md](web/README.md). Além das rotas acima, o painel usa:
 | `GET /api/appointments/summary` | quantos agendamentos há em cada situação |
 | `GET /api/activities` | as movimentações, da mais recente para a mais antiga, paginadas |
 
+| `GET /api/customers?name=` | clientes (8 por página) cujo nome contém o texto (2 letras ou mais), sem diferenciar acentos, paginados |
+
 Toda listagem é paginada: `page` (a primeira é `0`) e `size` (até 100). A resposta é `{items, total, page, size}`. As planilhas continuam trazendo tudo.
-| `GET /api/customers?name=` | até 8 clientes cujo nome contém o texto (2 letras ou mais), sem diferenciar acentos |
 
 ## Cadastro de teste
 

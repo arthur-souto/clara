@@ -21,6 +21,11 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 | RF07: Cliente não responde | feito, com a [confirmação automática](../README.md#confirmação-automática) ligada; o operador vê no painel, sem notificação |
 | RF09: Consultar agendamentos | feito |
 | RF08: Exportar para Excel | feito |
+| RF10: Resultado da visita e economia | feito |
+| RF11: Localização do cliente | feito |
+| RF12: Verificar o local | feito; quem aprova a foto é o administrador |
+| RF13: Guardar a conversa | feito no Telegram |
+| RF14: Confirmar o endereço | feito |
 
 No RF02, a mensagem usa "Olá" e a data da instalação no lugar de "Bom dia" e "hoje", porque o cliente pode abrir o link em outro momento.
 
@@ -110,8 +115,8 @@ Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem 
 ### RF12: Verificar o local antes da visita (+)
 
 - O bot pergunta sobre adulto presente, ponto de energia e acesso, e pede uma foto; o cliente pode pular.
-- Um analista aprova ou reprova a foto.
-- Uma visita confirmada com problema, ou com foto sem aprovação, aparece em "Ligar antes".
+- Um administrador aprova ou reprova a foto.
+- Uma visita confirmada com problema, com foto sem aprovação ou com perguntas sem resposta aparece em "Ligar antes".
 
 ### RF13: Guardar a conversa como evidência (+)
 
@@ -182,5 +187,6 @@ Bot:     Obrigado por avisar. Registramos o seu pedido de cancelamento.
 2. **Mensagem do RF03:** se o técnico não sai na hora, usar "Perfeito, instalação confirmada para hoje de manhã".
 3. **Reagendamento:** decidido para a primeira versão que o bot só anota a preferência. Falta definir como a empresa aprova ou recusa a nova data.
 4. **Dados pessoais:** definir quem acessa nome, telefone e endereço, e o prazo para apagar esses dados, conforme a LGPD.
-   - Pendente: adicionar autenticação ao relatório em Excel (`/reports/appointments.xlsx`).
-   - Pendente: a tabela `mensagem_processada` guarda o texto enviado, que pode conter o nome do cliente. Não há limpeza automática, e apagar o cliente não apaga essas linhas.
+   - O relatório em Excel já exige login.
+   - As conversas e as fotos ficam guardadas até o cliente ser excluído. Falta definir um prazo.
+   - Pendente: a tabela `mensagem_processada` guarda o texto enviado, que pode conter o nome do cliente. Não há limpeza automática; as linhas saem quando o cliente é excluído.
