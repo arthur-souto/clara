@@ -190,6 +190,33 @@ Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tab
 
 Depois que o cliente confirma, o bot pede a localização ou um ponto de referência (`pular` encerra). A resposta fica no cadastro do cliente, então não é pedida de novo, e aparece no Despacho (com o link do mapa) e na planilha. Mudar o endereço apaga o que foi informado sobre o anterior.
 
+## Checklist antes da visita
+
+Depois da confirmação (e da localização), o bot pergunta se haverá um adulto, se há ponto de energia, se o acesso está liberado e pede uma foto do local; `pular` encerra. No Despacho, uma visita confirmada com algum "não", ou com foto ainda não aprovada ou reprovada, vai para **Ligar antes**. Quem foi perguntado e não respondeu também vai para **Ligar antes**.
+
+A foto é copiada para o banco quando chega. Só um administrador aprova ou reprova.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/appointments/{numero}/photo` | a foto enviada pelo cliente |
+| `PUT /api/appointments/{numero}/photo-review` | aprova ou reprova (`{"approved": true}`) |
+
+## Conversas
+
+As mensagens de cada sessão de agendamento (convite, confirmação, reagendamento, cancelamento, localização e checklist) são guardadas no banco, com as fotos. Menus, listas e saudações sem agendamento não são guardados. O botão **Conversa**, no Despacho e em Agendamentos, mostra a sessão com a aparência do canal (Telegram, ou WhatsApp quando ele for ligado) e baixa em PNG.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/appointments/{numero}/messages` | as mensagens da sessão, paginadas; a página 0 tem as mais recentes |
+| `GET /api/appointments/{numero}/messages/{id}/photo` | uma foto da conversa |
+| `GET /api/appointments/{numero}/conversation.png` | a conversa como imagem (até as 200 últimas mensagens) |
+
+Apagar um cliente apaga as conversas e as fotos dele.
+
+## Endereço
+
+Depois que o cliente confirma, o bot mostra o endereço cadastrado e pergunta se está certo. Com "não", ele pede o endereço certo e a localização. O cadastro não muda sozinho: a visita vai para **Ligar antes** e, no Despacho, um administrador escolhe **Usar o novo endereço** ou **Manter o atual** (`PUT /api/appointments/{numero}/address-review`).
+
 ## Economia
 
 Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de dias anteriores: realizada, ou perdida por cliente ausente, local sem condições, endereço errado ou outro motivo. Um administrador informa o custo médio de uma visita na tela **Economia**, que mostra por período:

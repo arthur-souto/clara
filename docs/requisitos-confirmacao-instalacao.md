@@ -45,7 +45,7 @@ hoje, no turno da manhã. Você estará em casa para receber o técnico?
 
 ### RF03: Cliente confirma
 
-- O bot responde "Perfeito! Estamos nos deslocando."
+- O bot responde "Perfeito, visita confirmada!"
 - O status muda para `CONFIRMADA`.
 
 ### RF04: Cliente quer reagendar
@@ -107,6 +107,22 @@ Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem 
 - O operador vê a referência e o mapa no despacho.
 - A informação vale para as próximas visitas e é apagada quando o endereço muda.
 
+### RF12: Verificar o local antes da visita (+)
+
+- O bot pergunta sobre adulto presente, ponto de energia e acesso, e pede uma foto; o cliente pode pular.
+- Um analista aprova ou reprova a foto.
+- Uma visita confirmada com problema, ou com foto sem aprovação, aparece em "Ligar antes".
+
+### RF13: Guardar a conversa como evidência (+)
+
+- As mensagens de cada sessão de agendamento são guardadas e exibidas no formato do canal.
+- A conversa pode ser baixada como imagem.
+
+### RF14: Confirmar o endereço (+)
+
+- Após a confirmação, o bot pergunta se o endereço cadastrado está certo.
+- Um endereço contestado só muda o cadastro depois da conferência de um administrador.
+
 ## Casos de conversa
 
 Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos. Na implementação atual, o cliente escolhe a opção pelo número (`1`, `2` ou `3`), não por frases como as abaixo.
@@ -121,7 +137,7 @@ Bot:     Bom dia, Ana! Aqui é da [empresa]. Sua instalação está marcada
          2. Não estarei, quero reagendar
          3. Não quero mais a instalação
 Cliente: Sim, estou em casa
-Bot:     Perfeito! Estamos nos deslocando.
+Bot:     Perfeito, visita confirmada!
 ```
 
 - **Status final:** `CONFIRMADA`
