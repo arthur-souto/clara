@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.out.CustomerDirectory;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcCustomerDirectory;
 import io.github.arthursouto.claraapi.application.port.out.ReportSource;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcReportSource;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
@@ -59,5 +61,10 @@ public class PersistenceConfig {
     @Bean
     ReportSource reportSource(JdbcClient jdbc) {
         return new JdbcReportSource(jdbc);
+    }
+
+    @Bean
+    CustomerDirectory customerDirectory(JdbcClient jdbc) {
+        return new JdbcCustomerDirectory(jdbc);
     }
 }

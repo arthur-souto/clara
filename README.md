@@ -152,7 +152,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V10__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V11__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -273,6 +273,7 @@ Detalhes em [web/README.md](web/README.md). Além das rotas acima, o painel usa:
 | `GET /api/features` | `devEndpoints`: se o cadastro de teste está disponível |
 | `GET /api/appointments` | os agendamentos do relatório em JSON, com os mesmos filtros |
 | `GET /api/activities?limit=15` | as movimentações mais recentes (de 1 a 100) |
+| `GET /api/customers?name=` | até 8 clientes cujo nome contém o texto (2 letras ou mais), sem diferenciar acentos |
 
 ## Cadastro de teste
 

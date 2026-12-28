@@ -20,6 +20,12 @@ export interface NewInstallation {
   shift: Shift;
 }
 
+export interface Customer {
+  name: string;
+  phone: string;
+  address: string;
+}
+
 export interface Invitation {
   url: string;
 }
@@ -36,6 +42,10 @@ export class ClaraApi {
 
   registerInstallation(installation: NewInstallation): Observable<Invitation> {
     return this.http.post<Invitation>('/dev/installations', installation, { params: { asUrl: true } });
+  }
+
+  searchCustomers(name: string): Observable<Customer[]> {
+    return this.http.get<Customer[]>('/api/customers', { params: { name } });
   }
 
   invitation(number: number): Observable<Invitation> {

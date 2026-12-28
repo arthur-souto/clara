@@ -15,13 +15,43 @@
 }
 
 <form class="card form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <label class="field wide">
-    Nome do cliente
-    <input formControlName="customerName" placeholder="Ex.: Maria da Silva" maxlength="120" [attr.aria-invalid]="invalid('customerName')" />
+  <div class="field wide combo">
+    <label for="customer-name">Nome do cliente</label>
+    <input
+      id="customer-name"
+      formControlName="customerName"
+      placeholder="Ex.: Maria da Silva"
+      maxlength="120"
+      autocomplete="off"
+      role="combobox"
+      aria-autocomplete="list"
+      aria-controls="customer-options"
+      [attr.aria-expanded]="suggestions().length > 0"
+      [attr.aria-activedescendant]="active() >= 0 ? 'customer-option-' + active() : null"
+      [attr.aria-invalid]="invalid('customerName')"
+      (input)="search($any($event.target).value)"
+      (keydown)="navigate($event)"
+      (blur)="close()"
+    />
+    <ul id="customer-options" role="listbox" aria-label="Clientes cadastrados" [hidden]="!suggestions().length">
+      @for (customer of suggestions(); track customer.phone) {
+        <!-- O mousedown é barrado para o campo não perder o foco antes do clique. -->
+        <li
+          role="option"
+          [id]="'customer-option-' + $index"
+          [attr.aria-selected]="$index === active()"
+          (mousedown)="$event.preventDefault()"
+          (click)="choose(customer)"
+        >
+          <strong>{{ customer.name }}</strong>
+          <span>{{ customer.phone }} · {{ customer.address }}</span>
+        </li>
+      }
+    </ul>
     @if (invalid('customerName')) {
       <span class="hint">Informe o nome.</span>
     }
-  </label>
+  </div>
 
   <label class="field">
     Telefone

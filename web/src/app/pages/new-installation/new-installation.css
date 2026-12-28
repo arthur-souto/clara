@@ -5,3 +5,45 @@
 .invite a {
   color: inherit;
 }
+
+.combo {
+  position: relative;
+}
+
+/* A lista fica logo abaixo do campo, por cima do restante do formulário. */
+ul {
+  position: absolute;
+  top: calc(100% + var(--spacingVerticalXXS));
+  right: 0;
+  left: 0;
+  z-index: 1;
+  max-height: calc(var(--claraControlHeight) * 8);
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--spacingVerticalXXS);
+  list-style: none;
+  background: var(--colorNeutralBackground1);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusMedium);
+  box-shadow: var(--shadow8);
+  font-weight: var(--fontWeightRegular);
+}
+
+li {
+  display: flex;
+  flex-direction: column;
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+  border-radius: var(--borderRadiusMedium);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+li:hover,
+li[aria-selected='true'] {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+li span {
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+}

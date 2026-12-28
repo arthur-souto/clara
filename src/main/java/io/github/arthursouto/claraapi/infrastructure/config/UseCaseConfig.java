@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.in.SearchCustomersUseCase;
+import io.github.arthursouto.claraapi.application.port.out.CustomerDirectory;
+import io.github.arthursouto.claraapi.application.usecase.SearchCustomersService;
 import io.github.arthursouto.claraapi.application.port.in.ListActivitiesUseCase;
 import io.github.arthursouto.claraapi.application.port.out.ActivitySource;
 import io.github.arthursouto.claraapi.application.usecase.ListActivitiesService;
@@ -78,5 +81,10 @@ public class UseCaseConfig {
     ExportAppointmentsService appointmentsService(ReportSource source, ClaraProperties properties) {
         ReportWriter writer = new ExcelReportWriter(properties.companyName(), Clock.system(properties.timeZone()));
         return new ExportAppointmentsService(source, writer);
+    }
+
+    @Bean
+    SearchCustomersUseCase searchCustomersUseCase(CustomerDirectory customers) {
+        return new SearchCustomersService(customers);
     }
 }
