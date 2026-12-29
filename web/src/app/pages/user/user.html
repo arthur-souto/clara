@@ -59,6 +59,32 @@
     </div>
   </form>
 
+  <form class="card form" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+    <h2>Senha</h2>
+    <label class="field span-3">
+      Senha atual
+      <input type="password" formControlName="current" autocomplete="current-password" maxlength="72" [attr.aria-invalid]="invalidPassword('current')" />
+      @if (invalidPassword('current')) {
+        <span class="hint">Informe a senha atual.</span>
+      }
+    </label>
+    <label class="field span-3">
+      Senha nova
+      <input type="password" formControlName="next" autocomplete="new-password" maxlength="72" [attr.aria-invalid]="invalidPassword('next')" />
+      @if (invalidPassword('next')) {
+        <span class="hint">Use de 12 a 72 caracteres.</span>
+      }
+    </label>
+    <label class="field span-3">
+      Repita a senha nova
+      <input type="password" formControlName="repeat" autocomplete="new-password" maxlength="72" />
+    </label>
+    <button type="submit" hidden></button>
+    <div class="actions">
+      <fluent-button appearance="primary" type="submit" [attr.disabled]="busy() ? '' : null">Trocar senha</fluent-button>
+    </div>
+  </form>
+
   @if (message()) {
     <p role="status">{{ message() }}</p>
   }

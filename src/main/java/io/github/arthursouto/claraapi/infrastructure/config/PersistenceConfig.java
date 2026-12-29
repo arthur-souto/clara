@@ -18,6 +18,8 @@ import io.github.arthursouto.claraapi.application.port.out.CustomerDirectory;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcCustomerDirectory;
 import io.github.arthursouto.claraapi.application.port.out.ReportSource;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcReportSource;
+import io.github.arthursouto.claraapi.application.port.out.CustomerContacts;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcCustomerContacts;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcProcessedMessages;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -55,6 +57,11 @@ public class PersistenceConfig {
     InstallationRegistry installationRegistry(
             InstallationJpaRepository installations, CustomerJpaRepository customers) {
         return new JpaInstallationRegistry(installations, customers);
+    }
+
+    @Bean
+    CustomerContacts customerContacts(JdbcClient jdbc) {
+        return new JdbcCustomerContacts(jdbc);
     }
 
     @Bean

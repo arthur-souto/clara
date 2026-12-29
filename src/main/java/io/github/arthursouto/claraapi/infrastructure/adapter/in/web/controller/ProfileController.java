@@ -3,6 +3,7 @@ package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 import io.github.arthursouto.claraapi.application.port.in.ProfileUseCase;
 import io.github.arthursouto.claraapi.domain.model.Profile;
 import io.github.arthursouto.claraapi.domain.model.ProfilePhoto;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.ChangePasswordRequest;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.UpdateProfileRequest;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.security.AuthenticatedUser;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.security.LoginRateLimiter;
@@ -56,6 +57,20 @@ public class ProfileController {
         Profile profile = profiles.update(user.id(), request.name(), request.email(), password);
         limiter.succeeded(address, account);
         return profile;
+    }
+
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest http) {
+        // The same count as the e-mail change: both check the current password.
+        String address = LoginRateLimiter.addressOf(http);
+        String account = "profile:" + user.id();
+        limiter.attempt(address, account);
+        profiles.changePassword(user.id(), request.currentPassword(), request.newPassword());
+        limiter.succeeded(address, account);
     }
 
     @GetMapping("/photo")

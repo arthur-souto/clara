@@ -1,10 +1,12 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.Channel;
 import io.github.arthursouto.claraapi.domain.model.Check;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
+import java.time.LocalDate;
 import java.util.List;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
@@ -39,15 +41,18 @@ public class JpaInstallationRepository implements InstallationRepository {
 
     @Override
     public Optional<Installation> findByCode(InvitationCode code) {
-        return installations.lockByInviteCode(code.value()).map(JpaInstallationRepository::toDomain);
+        return installations.lockByInviteCode(code.value()).map(entity -> toDomain(entity, Channel.TELEGRAM));
     }
 
     @Override
     public Optional<Installation> findActiveByChat(ChatId chatId) {
         // Only the last one the chat was asked about: an extra "1" must not answer an older conversation.
-        return installations.findLastAskedByChatId(chatId.value(), Limit.of(1)).stream()
+        List<InstallationEntity> last = chatId.channel() == Channel.WHATSAPP
+                ? installations.findLastAskedByWhatsappId(whatsappId(chatId), Limit.of(1))
+                : installations.findLastAskedByChatId(chatId.value(), Limit.of(1));
+        return last.stream()
                 .findFirst()
-                .map(JpaInstallationRepository::toDomain)
+                .map(entity -> toDomain(entity, chatId.channel()))
                 .filter(installation -> installation.step() != ConversationStep.FINISHED);
     }
 
@@ -68,14 +73,20 @@ public class JpaInstallationRepository implements InstallationRepository {
 
     @Override
     public List<Appointment> findAllByChat(ChatId chatId) {
-        return installations.findAllByChatId(chatId.value()).stream()
-                .map(entity -> new Appointment(entity.getId(), toDomain(entity)))
+        List<InstallationEntity> all = chatId.channel() == Channel.WHATSAPP
+                ? installations.findAllByWhatsappId(whatsappId(chatId))
+                : installations.findAllByChatId(chatId.value());
+        return all.stream()
+                .map(entity -> new Appointment(entity.getId(), toDomain(entity, chatId.channel())))
                 .toList();
     }
 
     @Override
     public Optional<Installation> findByNumber(ChatId chatId, long number) {
-        return installations.lockByIdAndChatId(number, chatId.value()).map(JpaInstallationRepository::toDomain);
+        Optional<InstallationEntity> found = chatId.channel() == Channel.WHATSAPP
+                ? installations.lockByIdAndWhatsappId(number, whatsappId(chatId))
+                : installations.lockByIdAndChatId(number, chatId.value());
+        return found.map(entity -> toDomain(entity, chatId.channel()));
     }
 
     @Override
@@ -177,7 +188,49 @@ public class JpaInstallationRepository implements InstallationRepository {
                 ConversationColumns.of(answer.newShift()));
     }
 
+    @Override
+    public List<Long> confirmedVisitsAhead(ChatId chatId, LocalDate today) {
+        return jdbc.sql("""
+                select i.id from instalacao i join cliente c on c.id = i.cliente_id
+                 where %s and i.status = 'CONFIRMADA' and i.data >= :today
+                   and i.visita_resultado is null
+                 order by i.data, i.turno, i.id""".formatted(ofChat(chatId)))
+                .param("chat", chatParameter(chatId))
+                .param("today", today)
+                .query(Long.class)
+                .list();
+    }
+
+    @Override
+    public Optional<Long> nextPendingVisit(ChatId chatId, LocalDate today) {
+        return jdbc.sql("""
+                select i.id from instalacao i join cliente c on c.id = i.cliente_id
+                 where %s and i.data >= :today and i.status in ('PENDENTE', 'SEM_RESPOSTA')
+                   and i.etapa in ('NAO_INICIADA', 'AGUARDANDO_CONFIRMACAO', 'AGUARDANDO_NOVA_CONFIRMACAO')
+                 order by i.data, i.turno, i.id limit 1""".formatted(ofChat(chatId)))
+                .param("chat", chatParameter(chatId))
+                .param("today", today)
+                .query(Long.class)
+                .optional();
+    }
+
+    private static String ofChat(ChatId chatId) {
+        return chatId.channel() == Channel.WHATSAPP ? "c.whatsapp_id = :chat" : "c.chat_id = :chat";
+    }
+
+    private static Object chatParameter(ChatId chatId) {
+        return chatId.channel() == Channel.WHATSAPP ? whatsappId(chatId) : chatId.value();
+    }
+
+    private static String whatsappId(ChatId chatId) {
+        return Long.toString(chatId.value());
+    }
+
     private void linkChat(Installation installation) {
+        // A WhatsApp conversation only exists after the phone was recognized and linked.
+        if (installation.chatId().channel() == Channel.WHATSAPP) {
+            return;
+        }
         try {
             int updated = customers.linkChat(installation.code().value(), installation.chatId().value());
             if (updated == 0) {
@@ -188,14 +241,17 @@ public class JpaInstallationRepository implements InstallationRepository {
         }
     }
 
-    private static Installation toDomain(InstallationEntity entity) {
-        Long chatId = entity.getCustomer().getChatId();
+    private static Installation toDomain(InstallationEntity entity, Channel channel) {
+        String whatsappId = entity.getCustomer().getWhatsappId();
+        Long chatId = channel == Channel.TELEGRAM
+                ? entity.getCustomer().getChatId()
+                : whatsappId == null ? null : Long.valueOf(whatsappId);
         return new Installation(
                 new InvitationCode(entity.getInviteCode()),
                 entity.getCustomer().getName(),
                 entity.getDate(),
                 ConversationColumns.toShift(entity.getShift()),
-                chatId == null ? null : new ChatId(chatId),
+                chatId == null ? null : new ChatId(channel, chatId),
                 ConversationColumns.toStatus(entity.getStatus()),
                 ConversationColumns.toStep(entity.getStep()),
                 entity.getNewDate() == null

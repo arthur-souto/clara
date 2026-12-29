@@ -1,6 +1,7 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
 import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
+import io.github.arthursouto.claraapi.domain.model.Channel;
 import io.github.arthursouto.claraapi.domain.model.ChatMessage;
 import io.github.arthursouto.claraapi.domain.model.ConversationSession;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -24,6 +25,16 @@ final class Recorders {
             @Override
             public void keep(InvitationCode session, ChatMessage message) {
                 kept.add((message.fromCompany() ? "> " : "< ") + message.text());
+            }
+
+            @Override
+            public void keep(InvitationCode session, ChatMessage message, String externalId) {
+                keep(session, message);
+            }
+
+            @Override
+            public void markUndelivered(Channel channel, String externalId) {
+                throw new UnsupportedOperationException();
             }
 
             @Override

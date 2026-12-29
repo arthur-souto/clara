@@ -79,7 +79,7 @@ public class ExcelReportWriter implements ReportWriter {
     }
 
     private static Optional<FollowUp> followUp(ReportEntry entry, LocalDate today) {
-        return FollowUp.of(entry.outcome(), entry.date(), today);
+        return entry.followUp(today);
     }
 
     /** The filters besides the period, so that the file says what was left out. */

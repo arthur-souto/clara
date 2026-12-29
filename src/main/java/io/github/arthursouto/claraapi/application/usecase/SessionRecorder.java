@@ -9,6 +9,7 @@ import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 
 /** Keeps what is said in a scheduling session. Menus, lists and loose greetings are not part of one. */
 public class SessionRecorder {
@@ -35,7 +36,13 @@ public class SessionRecorder {
     }
 
     void sent(InvitationCode session, Channel channel, String text, boolean delivered) {
-        archive.keep(session, new ChatMessage(0, channel, true, text, null, null, delivered, clock.instant()));
+        sent(session, channel, text, delivered, Optional.empty());
+    }
+
+    void sent(InvitationCode session, Channel channel, String text, boolean delivered, Optional<String> externalId) {
+        ChatMessage message = new ChatMessage(0, channel, true, text, null, null, delivered, clock.instant());
+        externalId.ifPresentOrElse(
+                id -> archive.keep(session, message, id), () -> archive.keep(session, message));
     }
 
     /** Copies a photo while the channel still has it. A failure leaves only the identifier. */

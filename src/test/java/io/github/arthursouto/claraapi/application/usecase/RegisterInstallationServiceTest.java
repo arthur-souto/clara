@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.application.port.out.InstallationRegistry;
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -15,6 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -28,10 +32,16 @@ class RegisterInstallationServiceTest {
         }
     };
     private final RegisterInstallationService service = new RegisterInstallationService(
-            (installation, code) -> registered.add(code), transaction,
+            registry(), transaction,
             Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC));
     private final NewInstallation installation = new NewInstallation(
             "Ana", "+5500000000000", "Rua de Teste, 1", LocalDate.of(2026, 12, 29), Shift.MORNING);
+
+    private InstallationRegistry registry() {
+        InstallationRegistry registry = mock(InstallationRegistry.class);
+        doAnswer(call -> registered.add(call.getArgument(1))).when(registry).register(any(), any());
+        return registry;
+    }
 
     @Test
     void registersWithANewCodeEachTime() {

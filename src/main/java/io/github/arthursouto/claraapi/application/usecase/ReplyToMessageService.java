@@ -1,7 +1,11 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import java.util.Optional;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.time.Instant;
+import io.github.arthursouto.claraapi.domain.model.Channel;
+import io.github.arthursouto.claraapi.domain.model.Appointment;
 import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.RequestedDay;
@@ -16,6 +20,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
+import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
 import io.github.arthursouto.claraapi.application.port.in.ReplyToMessageUseCase;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.application.port.out.MessageSender;
@@ -44,6 +49,14 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private static final Set<String> ALL_COMMANDS = Set.of("/agendamentos", "/start", "start", "menu");
     private static final String PENDING_COMMAND = "/pendentes";
     private static final Pattern ANSWER_COMMAND = Pattern.compile("/responder_(\\d{1,18})");
+    private static final Pattern CHANGE_COMMAND =
+            Pattern.compile("/?(cancelar|remarcar|reagendar)(?:_(\\d{1,18}))?[\\s!.]*");
+    private static final Pattern KEEP_COMMAND = Pattern.compile("/?voltar[\\s!.]*");
+    private static final String NO_CONFIRMED_VISIT =
+            "Não encontrei uma visita confirmada para mudar. Envie /agendamentos para ver os seus.";
+    private static final String UNKNOWN_PHONE = """
+            Olá! Aqui é da %s. Não encontrei uma instalação para este número. \
+            Se você está esperando uma visita, fale com a empresa.""";
     private static final String CONFIRMED = "Perfeito, visita confirmada!";
     private static final Set<String> NO = Set.of("não", "nao");
     private static final int LANDMARK_LIMIT = 200;
@@ -68,6 +81,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private final String companyName;
     private final Clock clock;
     private final SessionRecorder recorder;
+    private final CustomerRecognition recognition;
 
     public ReplyToMessageService(
             InstallationRepository installations,
@@ -76,7 +90,9 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
             ProcessedMessages processed,
             String companyName,
             Clock clock,
-            SessionRecorder recorder) {
+            SessionRecorder recorder,
+            CustomerRecognition recognition) {
+        this.recognition = recognition;
         this.clock = clock;
         this.recorder = recorder;
         this.processed = processed;
@@ -91,28 +107,40 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         Instant received = recorder.now();
         // Filled when the message belongs to a scheduling session. A redelivered one fills nothing.
         AtomicReference<InvitationCode> session = new AtomicReference<>();
-        String answer = transaction.execute(() -> AnswerOnce.answer(
-                processed, message.chatId(), message.updateId(), () -> {
+        Optional<String> answer = transaction.execute(() -> AnswerOnce.answer(
+                processed, message.chatId(), message.messageId(), () -> {
+                    if (!recognition.recognizes(message.chatId())) {
+                        return UNKNOWN_PHONE.formatted(companyName);
+                    }
                     String text = answerTo(message, session);
                     if (session.get() != null) {
-                        recorder.received(session.get(), messageSender.channel(), message, received);
+                        recorder.received(session.get(), message.chatId().channel(), message, received);
                     }
                     return text;
                 }));
+        if (answer.isEmpty()) {
+            return;
+        }
         if (session.get() != null && message.photoId() != null) {
             recorder.copyPhoto(message.photoId());
         }
-        deliver(message.chatId(), answer, session.get());
+        try {
+            deliver(message.chatId(), answer.get(), session.get());
+        } catch (MessageDeliveryException exception) {
+            processed.failed(message.chatId(), message.messageId());
+            throw exception;
+        }
     }
 
     private void deliver(ChatId chatId, String answer, InvitationCode session) {
         boolean delivered = false;
+        Optional<String> sentAs = Optional.empty();
         try {
-            messageSender.send(new OutgoingMessage(chatId, new MessageText(answer)));
+            sentAs = messageSender.send(new OutgoingMessage(chatId, new MessageText(answer)));
             delivered = true;
         } finally {
             if (session != null) {
-                recorder.sent(session, messageSender.channel(), answer, delivered);
+                recorder.sent(session, chatId.channel(), answer, delivered, sentAs);
             }
         }
     }
@@ -131,16 +159,100 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         if (command.equals(PENDING_COMMAND)) {
             return ConversationMessages.pendingAppointments(installations.findAllByChat(message.chatId()));
         }
+        if (KEEP_COMMAND.matcher(command).matches()) {
+            Optional<Installation> changing = installations.findActiveByChat(message.chatId())
+                    .filter(Installation::changingVisit);
+            if (changing.isPresent()) {
+                return keep(of(changing.get(), session));
+            }
+        }
+        Matcher change = CHANGE_COMMAND.matcher(command);
+        if (change.matches()) {
+            Optional<String> answer = change(message.chatId(), change.group(1), change.group(2), session);
+            if (answer.isPresent()) {
+                return answer.get();
+            }
+        }
         Matcher chosen = ANSWER_COMMAND.matcher(command);
         if (chosen.matches()) {
             return select(message.chatId(), Long.parseLong(chosen.group(1)), session);
         }
-        return installations.findActiveByChat(message.chatId())
+        Optional<Installation> active = installations.findActiveByChat(message.chatId());
+        // On WhatsApp nobody opens a link: writing is what starts the question about the next visit.
+        if (message.chatId().channel() == Channel.WHATSAPP && active.map(this::isOver).orElse(true)) {
+            Optional<Long> pending = installations.nextPendingVisit(message.chatId(), LocalDate.now(clock));
+            if (pending.isPresent()) {
+                return select(message.chatId(), pending.get(), session);
+            }
+        }
+        return active
                 .map(installation -> of(installation, session))
                 .map(installation -> GREETING.matcher(command).matches()
                         ? remind(installation)
                         : advance(installation, message.text()))
                 .orElse(MENU);
+    }
+
+    private boolean isOver(Installation installation) {
+        return installation.date().isBefore(LocalDate.now(clock));
+    }
+
+    /**
+     * "cancelar" or "remarcar": about the confirmation being asked, or else about a confirmed visit still to come.
+     * Empty when there is nothing to change and the open conversation should read the text as usual.
+     */
+    private Optional<String> change(
+            ChatId chatId, String command, String number, AtomicReference<InvitationCode> session) {
+        boolean cancel = command.equals("cancelar");
+        LocalDate today = LocalDate.now(clock);
+        Optional<Installation> active = installations.findActiveByChat(chatId);
+        if (number == null && active.isPresent()) {
+            Installation open = active.get();
+            if (open.step() == ConversationStep.AWAITING_CONFIRMATION
+                    || open.step() == ConversationStep.AWAITING_CONFIRMATION_RETRY) {
+                return Optional.of(choose(of(open, session),
+                        cancel ? ConfirmationOption.CANCEL : ConfirmationOption.RESCHEDULE));
+            }
+            if (open.status() == InstallationStatus.CONFIRMED && !open.date().isBefore(today)) {
+                return Optional.of(reopen(of(open, session), cancel));
+            }
+        }
+        List<Long> ahead = installations.confirmedVisitsAhead(chatId, today);
+        if (number != null || ahead.size() == 1) {
+            long wanted = number == null ? ahead.getFirst() : Long.parseLong(number);
+            return Optional.of(Optional.of(wanted)
+                    .filter(ahead::contains)
+                    .flatMap(found -> installations.findByNumber(chatId, found))
+                    .map(installation -> reopen(of(installation, session), cancel))
+                    .orElse(NO_CONFIRMED_VISIT));
+        }
+        if (!ahead.isEmpty()) {
+            List<Appointment> visits = installations.findAllByChat(chatId).stream()
+                    .filter(appointment -> ahead.contains(appointment.number()))
+                    .toList();
+            return Optional.of(ConversationMessages.chooseVisit(visits, cancel ? "cancelar" : "remarcar"));
+        }
+        return active.isPresent() ? Optional.empty() : Optional.of(NO_CONFIRMED_VISIT);
+    }
+
+    private String reopen(Installation installation, boolean cancel) {
+        // What was still to be said about the place stays unsaid, even if the visit is kept afterwards.
+        if (installation.awaitingChecklist() || installation.awaitingPlace()
+                || installation.step() == ConversationStep.AWAITING_ADDRESS
+                || installation.step() == ConversationStep.AWAITING_NEW_ADDRESS) {
+            installations.save(installation, Movement.CHECKLIST_SKIPPED);
+        }
+        Installation next = cancel
+                ? installation.askToCancelConfirmed()
+                : installation.askToRescheduleConfirmed();
+        installations.save(next, cancel ? Movement.REASON_REQUESTED : Movement.RESCHEDULE_REQUESTED);
+        return "Visita de " + ConversationMessages.visit(next) + ".\n\n"
+                + ConversationMessages.question(next, companyName, installations);
+    }
+
+    private String keep(Installation installation) {
+        installations.save(installation.keepVisit(), Movement.VISIT_KEPT);
+        return "Certo, a visita continua confirmada para " + ConversationMessages.visit(installation) + ".";
     }
 
     /** A location sent out of turn changes nothing: the pending question is asked again. */

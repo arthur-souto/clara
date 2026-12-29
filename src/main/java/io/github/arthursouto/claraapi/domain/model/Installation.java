@@ -114,6 +114,30 @@ public record Installation(
         return moveTo(InstallationStatus.RESCHEDULE_REQUESTED, ConversationStep.FINISHED);
     }
 
+    /** A confirmed customer who can no longer receive the technician: the visit stays confirmed until answered. */
+    public Installation askToCancelConfirmed() {
+        require(status == InstallationStatus.CONFIRMED, "Only a confirmed installation can be changed");
+        return moveTo(status, ConversationStep.AWAITING_REASON, null);
+    }
+
+    public Installation askToRescheduleConfirmed() {
+        require(status == InstallationStatus.CONFIRMED, "Only a confirmed installation can be changed");
+        return moveTo(status, ConversationStep.AWAITING_DAY, null);
+    }
+
+    public boolean changingVisit() {
+        return status == InstallationStatus.CONFIRMED && switch (step) {
+            case AWAITING_REASON, AWAITING_DAY, AWAITING_DAY_RETRY, AWAITING_SHIFT, AWAITING_SHIFT_RETRY,
+                    AWAITING_RESCHEDULE_REASON -> true;
+            default -> false;
+        };
+    }
+
+    public Installation keepVisit() {
+        require(changingVisit(), "There is no change to give up");
+        return moveTo(status, ConversationStep.FINISHED, null);
+    }
+
     public Installation askAddress() {
         require(status == InstallationStatus.CONFIRMED && step == ConversationStep.FINISHED,
                 "Only a confirmed installation is asked about the address");

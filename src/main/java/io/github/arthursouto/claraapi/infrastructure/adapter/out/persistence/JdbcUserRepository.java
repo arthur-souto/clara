@@ -65,6 +65,14 @@ public class JdbcUserRepository implements UserRepository {
     }
 
     @Override
+    public void updatePassword(UUID id, String passwordHash) {
+        jdbc.sql("update usuario set senha_hash = :hash where id = :id")
+                .param("id", id)
+                .param("hash", passwordHash)
+                .update();
+    }
+
+    @Override
     public Optional<StoredPhoto> findPhoto(UUID id) {
         return jdbc.sql("select foto_chave, foto_tipo from usuario where id = :id and foto_chave is not null")
                 .param("id", id)

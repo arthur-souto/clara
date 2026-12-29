@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
+import io.github.arthursouto.claraapi.domain.model.PendingInvitation;
+import java.time.LocalDate;
+import java.util.List;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRegistry;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.Movement;
@@ -27,6 +30,24 @@ public class JpaInstallationRegistry implements InstallationRegistry {
         installations.save(new InstallationEntity(
                 customer, code.value(), installation.date(), toColumn(installation.shift())));
         MovementRecorder.record(installations, code.value(), Movement.REGISTERED);
+    }
+
+    @Override
+    public boolean isRegistered(String phone, LocalDate date, Shift shift) {
+        return installations.isRegistered(phone, date, toColumn(shift));
+    }
+
+    @Override
+    public List<PendingInvitation> pendingInvitations(LocalDate from) {
+        return installations.findPendingFrom(from).stream()
+                .map(found -> new PendingInvitation(
+                        found.getCustomer().getName(),
+                        found.getCustomer().getPhone(),
+                        found.getDate(),
+                        "MANHA".equals(found.getShift()) ? Shift.MORNING : Shift.AFTERNOON,
+                        new InvitationCode(found.getInviteCode()),
+                        found.getCustomer().getChatId() != null))
+                .toList();
     }
 
     private static String toColumn(Shift shift) {

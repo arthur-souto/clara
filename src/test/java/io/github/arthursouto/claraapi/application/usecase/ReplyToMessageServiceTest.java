@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
+import io.github.arthursouto.claraapi.domain.model.Contact;
+import io.github.arthursouto.claraapi.domain.model.Channel;
 import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Reschedule;
@@ -7,7 +9,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
+import io.github.arthursouto.claraapi.application.port.out.CustomerContacts;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.HashMap;
 import java.util.Map;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
@@ -45,6 +50,9 @@ class ReplyToMessageServiceTest {
             InstallationStatus.PENDING, ConversationStep.AWAITING_CONFIRMATION);
     private final List<CustomerAnswer> answers = new ArrayList<>();
     private boolean knownPlace = true;
+    private List<Long> ahead = List.of(7L);
+    private Optional<Long> pendingVisit = Optional.empty();
+    private boolean open = true;
     private String address;
     private final List<String> newAddresses = new ArrayList<>();
     private final List<Location> locations = new ArrayList<>();
@@ -64,7 +72,7 @@ class ReplyToMessageServiceTest {
         @Override
         public Optional<Installation> findActiveByChat(ChatId chatId) {
             return Optional.of(stored)
-                    .filter(installation -> installation.chatId().equals(chatId))
+                    .filter(installation -> open && installation.chatId().equals(chatId))
                     .filter(installation -> installation.step() != ConversationStep.FINISHED);
         }
 
@@ -83,6 +91,18 @@ class ReplyToMessageServiceTest {
         @Override
         public Optional<Installation> findByNumber(ChatId chatId, long number) {
             return number == 7 && stored.chatId().equals(chatId) ? Optional.of(stored) : Optional.empty();
+        }
+
+        @Override
+        public List<Long> confirmedVisitsAhead(ChatId chatId, LocalDate today) {
+            return stored.status() == InstallationStatus.CONFIRMED && !stored.date().isBefore(today)
+                    ? ahead
+                    : List.of();
+        }
+
+        @Override
+        public Optional<Long> nextPendingVisit(ChatId chatId, LocalDate today) {
+            return pendingVisit;
         }
 
         @Override
@@ -145,22 +165,55 @@ class ReplyToMessageServiceTest {
         }
     };
     private final Map<String, String> answered = new HashMap<>();
+    private final Set<String> unsent = new HashSet<>();
     private final ProcessedMessages processed = new ProcessedMessages() {
         @Override
-        public Optional<String> claim(ChatId chatId, long updateId) {
-            return Optional.ofNullable(answered.get(chatId.value() + ":" + updateId));
+        public Optional<String> claim(ChatId chatId, String messageId) {
+            String key = chatId.value() + ":" + messageId;
+            if (!answered.containsKey(key)) {
+                return Optional.empty();
+            }
+            return Optional.of(unsent.remove(key) ? answered.get(key) : "");
         }
 
         @Override
-        public void remember(ChatId chatId, long updateId, String answer) {
-            answered.put(chatId.value() + ":" + updateId, answer);
+        public void remember(ChatId chatId, String messageId, String answer) {
+            answered.put(chatId.value() + ":" + messageId, answer);
+        }
+
+        @Override
+        public void failed(ChatId chatId, String messageId) {
+            unsent.add(chatId.value() + ":" + messageId);
         }
     };
     private long updates;
+    private final List<Contact> registered = new ArrayList<>();
+    private final Map<ChatId, Long> linked = new HashMap<>();
+    private final CustomerContacts contacts = new CustomerContacts() {
+        @Override
+        public boolean isLinked(ChatId chatId) {
+            return linked.containsKey(chatId);
+        }
+
+        @Override
+        public List<Contact> withPhoneEnding(String digits) {
+            return registered.stream()
+                    .filter(contact -> contact.phone().replaceAll("\\D", "").endsWith(digits))
+                    .toList();
+        }
+
+        @Override
+        public void link(long customer, ChatId chatId) {
+            linked.put(chatId, customer);
+        }
+    };
     private final ReplyToMessageService service = new ReplyToMessageService(
-            repository, transaction, message -> sent.add(message.text().value()), processed, "Acme",
+            repository, transaction, message -> {
+                sent.add(message.text().value());
+                return Optional.empty();
+            }, processed, "Acme",
             Clock.fixed(Instant.parse("2026-12-27T12:00:00Z"), ZoneOffset.UTC),
-            Recorders.into(kept));
+            Recorders.into(kept), new CustomerRecognition(contacts));
 
     @Test
     void confirms() {
@@ -179,7 +232,7 @@ class ReplyToMessageServiceTest {
 
         say("1");
         service.reply(new IncomingMessage(
-                ++updates, CHAT, new MessageText("(localização)"), new Location(-29.7, -51.1)));
+                nextId(), CHAT, new MessageText("(localização)"), new Location(-29.7, -51.1)));
         say("Portão azul ao lado da padaria");
 
         assertThat(sent.getFirst()).startsWith("Perfeito, visita confirmada!").contains("localização");
@@ -211,14 +264,14 @@ class ReplyToMessageServiceTest {
         say("2");
         say("Não");
         say("segue");
-        service.reply(new IncomingMessage(++updates, CHAT, new MessageText("(foto)"), null, "file-1"));
+        service.reply(new IncomingMessage(nextId(), CHAT, new MessageText("(foto)"), null, "file-1"));
 
         assertThat(checks).containsExactlyInAnyOrderEntriesOf(
                 Map.of(Check.ADULT_PRESENT, true, Check.POWER_OUTLET, false, Check.ACCESS, false));
         assertThat(photos).containsExactly("file-1");
         assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
         assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
-        assertThat(sent.getLast()).isEqualTo("Tudo certo. Até a visita!");
+        assertThat(sent.getLast()).startsWith("Tudo certo. Até a visita!");
     }
 
     @Test
@@ -233,7 +286,7 @@ class ReplyToMessageServiceTest {
     @Test
     void asksTheQuestionAgainWhenALocationArrivesOutOfTurn() {
         service.reply(new IncomingMessage(
-                ++updates, CHAT, new MessageText("(localização)"), new Location(1, 1)));
+                nextId(), CHAT, new MessageText("(localização)"), new Location(1, 1)));
 
         assertThat(locations).isEmpty();
         assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
@@ -375,16 +428,15 @@ class ReplyToMessageServiceTest {
     }
 
     @Test
-    void repeatsTheSameAnswerWhenAnUpdateIsRedelivered() {
-        IncomingMessage unclear = new IncomingMessage(99, CHAT, new MessageText("talvez"));
+    void answersARepeatedMessageOnlyOnce() {
+        IncomingMessage unclear = new IncomingMessage("99", CHAT, new MessageText("talvez"));
 
         service.reply(unclear);
         service.reply(unclear);
 
         assertThat(stored.step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION_RETRY);
         assertThat(movements).containsExactly(Movement.NOT_UNDERSTOOD);
-        assertThat(sent).hasSize(2);
-        assertThat(sent.getFirst()).isEqualTo(sent.getLast());
+        assertThat(sent).hasSize(1);
     }
 
     @Test
@@ -444,7 +496,128 @@ class ReplyToMessageServiceTest {
         assertThat(answers).isEmpty();
     }
 
+    @Test
+    void cancelsAConfirmedVisitAfterAskingTheReason() {
+        say("1");
+        say("pular");
+        say("pular");
+
+        say("Cancelar");
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(stored.changingVisit()).isTrue();
+        assertThat(sent.getLast()).contains("29/12", REASON_QUESTION, "voltar");
+
+        say("vou viajar");
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CANCELLATION_REQUESTED);
+        assertThat(answers.getLast().reason()).isEqualTo("vou viajar");
+    }
+
+    @Test
+    void movesAConfirmedVisitInTheMiddleOfTheChecklist() {
+        say("1");
+
+        say("remarcar");
+        say("05/01");
+        say("2");
+        say("imprevisto");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.RESCHEDULE_REQUESTED);
+        assertThat(scheduledAgain).containsExactly(new Reschedule(LocalDate.of(2027, 1, 5), Shift.AFTERNOON));
+        assertThat(movements).contains(Movement.CHECKLIST_SKIPPED, Movement.RESCHEDULE_REQUESTED);
+    }
+
+    @Test
+    void keepsTheVisitWhenTheCustomerGivesUpOnTheChange() {
+        say("1");
+        say("cancelar");
+
+        say("voltar");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(stored.step()).isEqualTo(ConversationStep.FINISHED);
+        assertThat(movements.getLast()).isEqualTo(Movement.VISIT_KEPT);
+    }
+
+    @Test
+    void asksWhichVisitWhenThereIsMoreThanOne() {
+        say("1");
+        say("pular");
+        say("pular");
+        ahead = List.of(7L, 8L);
+
+        say("cancelar");
+        assertThat(sent.getLast()).contains("/cancelar_7").doesNotContain("/cancelar_8 ");
+        assertThat(stored.changingVisit()).isFalse();
+
+        say("/cancelar_7");
+        assertThat(stored.changingVisit()).isTrue();
+    }
+
+    @Test
+    void cancelBeforeAnsweringIsTheSameAsTheThirdOption() {
+        say("cancelar");
+
+        assertThat(sent.getLast()).isEqualTo(REASON_QUESTION);
+        assertThat(stored.status()).isEqualTo(InstallationStatus.PENDING);
+    }
+
+    @Test
+    void thereIsNothingToChangeAfterTheDay() {
+        say("1");
+        say("pular");
+        say("pular");
+        ahead = List.of();
+
+        say("cancelar");
+
+        assertThat(stored.status()).isEqualTo(InstallationStatus.CONFIRMED);
+        assertThat(sent.getLast()).startsWith("Não encontrei uma visita confirmada");
+    }
+
+    private static final ChatId WHATSAPP = new ChatId(Channel.WHATSAPP, 555188887777L);
+
+    @Test
+    void recognizesTheCustomerByPhoneWithoutTheNinthDigit() {
+        registered.add(new Contact(1, "(51) 98888-7777"));
+
+        service.reply(new IncomingMessage("wamid.a", WHATSAPP, new MessageText("oi")));
+
+        assertThat(linked).containsEntry(WHATSAPP, 1L);
+        assertThat(sent).singleElement().asString().doesNotContain("Não encontrei uma instalação");
+    }
+
+    @Test
+    void tellsNothingToAPhoneThatIsNotRegisteredOrBelongsToTwoCustomers() {
+        service.reply(new IncomingMessage("wamid.a", WHATSAPP, new MessageText("1")));
+        registered.add(new Contact(1, "51 98888-7777"));
+        registered.add(new Contact(2, "+55 51 8888-7777"));
+        service.reply(new IncomingMessage("wamid.b", WHATSAPP, new MessageText("1")));
+
+        assertThat(linked).isEmpty();
+        assertThat(movements).isEmpty();
+        assertThat(sent).hasSize(2).allMatch(text -> text.contains("Não encontrei uma instalação"));
+    }
+
+    @Test
+    void asksAboutThePendingVisitInsteadOfReadingTheFirstMessageAsAnAnswer() {
+        linked.put(WHATSAPP, 1L);
+        pendingVisit = Optional.of(7L);
+        stored = new Installation(stored.code(), "Ana", stored.date(), stored.shift(), WHATSAPP,
+                InstallationStatus.PENDING, ConversationStep.NOT_STARTED);
+        open = false;
+
+        service.reply(new IncomingMessage("wamid.a", WHATSAPP, new MessageText("1")));
+
+        assertThat(movements).containsExactly(Movement.SELECTED);
+        assertThat(stored.status()).isEqualTo(InstallationStatus.PENDING);
+        assertThat(sent).singleElement().asString().contains("Você estará em casa");
+    }
+
     private void say(String text) {
-        service.reply(new IncomingMessage(++updates, CHAT, new MessageText(text)));
+        service.reply(new IncomingMessage(nextId(), CHAT, new MessageText(text)));
+    }
+
+    private String nextId() {
+        return String.valueOf(++updates);
     }
 }

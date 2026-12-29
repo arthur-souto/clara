@@ -9,16 +9,18 @@ import { debounceTime } from 'rxjs';
 import { appointmentPage } from '../../core/appointment-search';
 import { formatDay, OUTCOME_LABELS, OUTCOMES } from '../../core/appointments';
 import { ClaraApi } from '../../core/clara-api';
+import { CurrentUser } from '../../core/current-user';
 import { errorMessage } from '../../core/error-message';
 import { Features } from '../../core/features';
 import { Conversation } from '../../shared/conversation/conversation';
 import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
 import { Pager } from '../../shared/pager/pager';
+import { InstallationImport } from './installation-import';
 
 @Component({
   selector: 'app-appointments',
-  imports: [Conversation, ConversationButton, DatePipe, Icon, Pager],
+  imports: [Conversation, ConversationButton, DatePipe, Icon, InstallationImport, Pager],
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   templateUrl: './appointments.html',
   styleUrl: './appointments.css',
@@ -29,6 +31,7 @@ export class AppointmentsPage {
   private readonly route = inject(ActivatedRoute);
   private readonly query = toSignal(this.route.queryParamMap);
 
+  protected readonly me = inject(CurrentUser);
   protected readonly devEndpoints = inject(Features).devEndpoints;
   protected readonly search = signal('');
 

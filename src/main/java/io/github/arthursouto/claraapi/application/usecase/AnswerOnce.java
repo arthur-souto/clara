@@ -3,6 +3,7 @@ package io.github.arthursouto.claraapi.application.usecase;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 final class AnswerOnce {
@@ -10,12 +11,18 @@ final class AnswerOnce {
     private AnswerOnce() {
     }
 
-    /** Must run inside a transaction, so that the answer is remembered only if the changes are kept. */
-    static String answer(ProcessedMessages processed, ChatId chatId, long updateId, Supplier<String> work) {
-        return processed.claim(chatId, updateId).orElseGet(() -> {
-            String answer = work.get();
-            processed.remember(chatId, updateId, answer);
-            return answer;
-        });
+    /**
+     * Must run inside a transaction, so that the answer is remembered only if the changes are kept. Empty when the
+     * message was already answered.
+     */
+    static Optional<String> answer(
+            ProcessedMessages processed, ChatId chatId, String messageId, Supplier<String> work) {
+        Optional<String> repeated = processed.claim(chatId, messageId);
+        if (repeated.isPresent()) {
+            return repeated.filter(answer -> !answer.isEmpty());
+        }
+        String answer = work.get();
+        processed.remember(chatId, messageId, answer);
+        return Optional.of(answer);
     }
 }

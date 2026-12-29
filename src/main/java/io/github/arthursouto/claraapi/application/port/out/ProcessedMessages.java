@@ -4,14 +4,18 @@ import io.github.arthursouto.claraapi.domain.model.ChatId;
 
 import java.util.Optional;
 
-/** Remembers the answer to each update, because Telegram delivers it again when the answer fails to be sent. */
+/** Remembers the answer to each message, because a channel may deliver the same one more than once. */
 public interface ProcessedMessages {
 
     /**
-     * Claims the update within the current transaction. Returns the answer already given to it, or empty when
-     * this is the first delivery. A concurrent delivery of the same update waits for the first one to finish.
+     * Claims the message within the current transaction. Empty on the first delivery. On a repeated one, the answer
+     * to send again when sending it failed, or an empty text when there is nothing left to send. A concurrent
+     * delivery of the same message waits for the first one to finish.
      */
-    Optional<String> claim(ChatId chatId, long updateId);
+    Optional<String> claim(ChatId chatId, String messageId);
 
-    void remember(ChatId chatId, long updateId, String answer);
+    void remember(ChatId chatId, String messageId, String answer);
+
+    /** The answer could not be sent: the next delivery of the message sends it. */
+    void failed(ChatId chatId, String messageId);
 }

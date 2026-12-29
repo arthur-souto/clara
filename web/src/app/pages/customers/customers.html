@@ -22,7 +22,7 @@
 
 <p class="note">
   Para importar, use o arquivo exportado como modelo: o telefone identifica o cliente. Telefones novos são cadastrados e os
-  existentes, atualizados. Ninguém é excluído. Os marcadores são só uma identificação e não mudam o comportamento do bot.
+  existentes, atualizados. Ninguém é excluído. Quem está como “Não contatar” não recebe a confirmação automática nem o lembrete, mas o bot responde se o cliente escrever.
 </p>
 
 @if (message()) {
@@ -113,7 +113,7 @@
             <th>Nome</th>
             <th>Telefone</th>
             <th>Endereço</th>
-            <th>Telegram</th>
+            <th>Conversa</th>
             <th>Marcadores</th>
             <th>Ações</th>
           </tr>

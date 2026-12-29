@@ -108,7 +108,11 @@
                 <td>{{ item.customerName }}</td>
                 <td>{{ item.phone }}</td>
                 <td>{{ item.address }}</td>
-                <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span></td>
+                <td><span class="status" [attr.data-outcome]="item.outcome">{{ outcomeLabels[item.outcome] }}</span>
+                  @if (item.tracking?.checklist?.changeRequested) {
+                    <br /><small>Pediu para mudar e não terminou</small>
+                  }
+                </td>
                 <td>{{ item.newDate ? formatDay(item.newDate, item.newShift) : '—' }}</td>
                 <td>{{ item.reason || '—' }}</td>
               </tr>

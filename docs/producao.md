@@ -9,7 +9,7 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 - [x] **Autenticação** no relatório, na API do painel e no cadastro de teste.
 - [ ] **Perfis de acesso aos clientes.** Há o papel de administrador para os usuários, mas todo logado vê os dados de todos os clientes.
 - [x] **Gestão de usuários** pelo administrador.
-- [ ] **Recuperação e troca de senha** pela própria pessoa, e troca obrigatória da senha inicial.
+- [ ] **Recuperação de senha** e troca obrigatória da senha inicial. A troca pela própria pessoa já existe.
 - [ ] **Registro de ações administrativas:** quem cadastrou, alterou ou excluiu cada conta.
 - [ ] **Chave JWT fixa** em um cofre de segredos, e um plano para trocá-la.
 - [ ] **Limite de tentativas compartilhado.** Hoje fica em memória, por instância. Atrás de um proxy que não seja local, ele precisa informar o endereço real do cliente.
@@ -33,9 +33,10 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 
 ## Necessário para a operação
 
-- [ ] **RF01, cadastro de instalações:** importar a planilha do operador. Hoje a importação cobre clientes, não instalações.
-- [ ] **Respeitar "Não contatar":** hoje é só um marcador.
-- [ ] **Canal:** no Telegram o bot não inicia a conversa; o cliente precisa abrir o link. Para enviar a partir do telefone, o caminho é a API oficial do WhatsApp, que pode ter custo por mensagem.
+- [x] **RF01, cadastro de instalações:** importação da planilha do operador.
+- [x] **Respeitar "Não contatar":** a confirmação automática e a planilha de links de convite deixam esses clientes de fora.
+- [x] **WhatsApp:** o bot responde pela API oficial quem escreve para o número, reconhecido pelo telefone.
+- [ ] **WhatsApp, iniciar a conversa:** enviar a confirmação sem o cliente escrever exige templates aprovados, forma de pagamento e verificação da empresa.
 - [ ] **Aviso ao operador (RF07):** o lembrete e o `SEM_RESPOSTA` existem, mas o operador só vê no painel.
 - [ ] **Envio em lotes:** a confirmação automática não tem limite por rodada.
 - [ ] **Aviso ao atendente:** "em atendimento" é só um status. Ninguém é avisado, embora o bot diga ao cliente que um atendente vai continuar.
@@ -51,5 +52,5 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 ## Melhorias conhecidas
 
 - [ ] Opção de voltar quando o cliente digita `2` ou `3` por engano.
-- [ ] Permitir cancelar um agendamento já confirmado.
+- [x] Permitir cancelar ou remarcar um agendamento já confirmado.
 - [ ] Responder a áudios, figurinhas e documentos; hoje o bot lê texto, fotos e localização.

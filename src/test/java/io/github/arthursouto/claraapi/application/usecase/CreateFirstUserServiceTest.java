@@ -19,6 +19,11 @@ class CreateFirstUserServiceTest {
     private final List<String> stored = new ArrayList<>();
     private final UserRepository users = new UserRepository() {
         @Override
+        public void updatePassword(UUID id, String passwordHash) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void update(UUID id, String name, String email) {
             throw new UnsupportedOperationException();
         }

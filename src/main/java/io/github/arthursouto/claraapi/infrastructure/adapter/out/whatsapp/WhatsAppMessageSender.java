@@ -1,0 +1,80 @@
+package io.github.arthursouto.claraapi.infrastructure.adapter.out.whatsapp;
+
+import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
+import io.github.arthursouto.claraapi.application.exceptions.MessageRejectedException;
+import io.github.arthursouto.claraapi.application.port.out.MessageSender;
+import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
+import io.github.arthursouto.claraapi.infrastructure.logging.ChatLog;
+import io.github.arthursouto.claraapi.infrastructure.logging.JsonLog;
+import io.github.arthursouto.claraapi.infrastructure.logging.MessageLog;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** Sends free text through the Cloud API, which is only accepted within 24 hours of the customer writing. */
+public class WhatsAppMessageSender implements MessageSender {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(WhatsAppMessageSender.class);
+    // An expired token or a rate limit is not about this message: the delivery is worth trying again.
+    private static final Set<Integer> TEMPORARY = Set.of(401, 403, 429);
+
+    private final RestClient restClient;
+    private final String phoneNumberId;
+
+    public WhatsAppMessageSender(RestClient restClient, String phoneNumberId) {
+        this.restClient = restClient;
+        this.phoneNumberId = phoneNumberId;
+    }
+
+    private record Request(@JsonProperty("messaging_product") String product, String to, String type, Body text) {
+    }
+
+    private record Body(String body) {
+    }
+
+    private record Response(List<Sent> messages) {
+    }
+
+    private record Sent(String id) {
+    }
+
+    @Override
+    public Optional<String> send(OutgoingMessage message) {
+        String text = message.text().value();
+        try {
+            Response response = restClient.post()
+                    .uri("/{id}/messages", phoneNumberId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new Request("whatsapp", Long.toString(message.chatId().value()), "text", new Body(text)))
+                    .retrieve()
+                    .body(Response.class);
+            JsonLog.info(LOGGER, "Message sent to WhatsApp", "message",
+                    new MessageLog(ChatLog.of(message.chatId()).chatId(), text.length()));
+            return Optional.ofNullable(response)
+                    .map(Response::messages)
+                    .flatMap(sent -> sent.stream().map(Sent::id).findFirst());
+        } catch (HttpClientErrorException exception) {
+            if (TEMPORARY.contains(exception.getStatusCode().value())) {
+                throw new MessageDeliveryException(describe(exception));
+            }
+            throw new MessageRejectedException(describe(exception));
+        } catch (RestClientResponseException exception) {
+            throw new MessageDeliveryException(describe(exception));
+        } catch (RestClientException exception) {
+            throw new MessageDeliveryException("WhatsApp is unreachable");
+        }
+    }
+
+    private static String describe(RestClientResponseException exception) {
+        return "WhatsApp responded with status " + exception.getStatusCode().value();
+    }
+}

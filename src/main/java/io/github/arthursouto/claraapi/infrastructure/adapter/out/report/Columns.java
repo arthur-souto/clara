@@ -77,10 +77,15 @@ final class Columns {
     private static final Column PHOTO =
             new Column("Foto", 22, Kind.TEXT, entry -> Labels.of(entry.tracking().checklist().photo()));
 
+    private static final Column CHANGED = new Column("Mudou após confirmar", 24, Kind.CENTERED,
+            entry -> entry.tracking().checklist().changeRequested()
+                    ? "Não terminou"
+                    : Labels.yesNo(entry.tracking().changedAfterConfirmation()));
+
     static final List<Column> ALL = List.of(
             NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
             FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT,
-            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO);
+            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO, CHANGED);
 
     private Columns() {
     }
@@ -88,7 +93,7 @@ final class Columns {
     /** The columns of the list of things to do; only for appointments that have a follow-up. */
     static List<Column> followUps(LocalDate today) {
         Function<ReportEntry, FollowUp> followUp =
-                entry -> FollowUp.of(entry.outcome(), entry.date(), today).orElseThrow();
+                entry -> entry.followUp(today).orElseThrow();
         return List.of(
                 new Column("Prioridade", 13, Kind.PRIORITY, entry -> followUp.apply(entry).priority()),
                 new Column("O que fazer", 44, Kind.TEXT, entry -> Labels.of(followUp.apply(entry))),

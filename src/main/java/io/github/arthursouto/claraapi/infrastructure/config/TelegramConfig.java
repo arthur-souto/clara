@@ -1,8 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.telegram.TelegramPhotoSource;
-import io.github.arthursouto.claraapi.application.port.out.PhotoSource;
-import io.github.arthursouto.claraapi.application.port.out.MessageSender;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.telegram.TelegramMessageSender;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +15,7 @@ import java.net.http.HttpClient;
 public class TelegramConfig {
 
     @Bean
-    MessageSender messageSender(TelegramProperties properties) {
+    TelegramMessageSender telegramMessageSender(TelegramProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(properties.connectTimeout())
                 .build();
@@ -31,7 +29,7 @@ public class TelegramConfig {
     }
 
     @Bean
-    PhotoSource photoSource(TelegramProperties properties) {
+    TelegramPhotoSource telegramPhotoSource(TelegramProperties properties) {
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build());
         requestFactory.setReadTimeout(properties.readTimeout());

@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.application.port.out;
 
+import io.github.arthursouto.claraapi.domain.model.Channel;
 import io.github.arthursouto.claraapi.domain.model.ChatMessage;
 import io.github.arthursouto.claraapi.domain.model.ConversationSession;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
@@ -11,6 +12,11 @@ import java.util.Optional;
 public interface ConversationArchive {
 
     void keep(InvitationCode session, ChatMessage message);
+
+    /** A message sent that the channel identified, so that a later failure can be found. */
+    void keep(InvitationCode session, ChatMessage message, String externalId);
+
+    void markUndelivered(Channel channel, String externalId);
 
     void keepAttachment(String photoId, byte[] content);
 

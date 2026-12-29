@@ -2,8 +2,10 @@ package io.github.arthursouto.claraapi.application.usecase;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.time.Instant;
+import java.util.Optional;
 import io.github.arthursouto.claraapi.domain.model.IncomingMessage;
 import io.github.arthursouto.claraapi.application.port.out.ProcessedMessages;
+import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
 import io.github.arthursouto.claraapi.application.port.in.StartConversationUseCase;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.application.port.out.MessageSender;
@@ -54,24 +56,31 @@ public class StartConversationService implements StartConversationUseCase {
     }
 
     @Override
-    public void start(long updateId, InvitationCode code, ChatId chatId) {
+    public void start(String messageId, InvitationCode code, ChatId chatId) {
         Instant received = recorder.now();
         AtomicBoolean opened = new AtomicBoolean();
-        String answer = transaction.execute(() -> AnswerOnce.answer(processed, chatId, updateId, () -> {
+        Optional<String> answer = transaction.execute(() -> AnswerOnce.answer(processed, chatId, messageId, () -> {
             String text = link(code, chatId, opened);
             if (opened.get()) {
-                recorder.received(code, messageSender.channel(),
-                        new IncomingMessage(updateId, chatId, new MessageText("/start")), received);
+                recorder.received(code, chatId.channel(),
+                        new IncomingMessage(messageId, chatId, new MessageText("/start")), received);
             }
             return text;
         }));
+        if (answer.isEmpty()) {
+            return;
+        }
         boolean delivered = false;
+        Optional<String> sentAs = Optional.empty();
         try {
-            messageSender.send(new OutgoingMessage(chatId, new MessageText(answer)));
+            sentAs = messageSender.send(new OutgoingMessage(chatId, new MessageText(answer.get())));
             delivered = true;
+        } catch (MessageDeliveryException exception) {
+            processed.failed(chatId, messageId);
+            throw exception;
         } finally {
             if (opened.get()) {
-                recorder.sent(code, messageSender.channel(), answer, delivered);
+                recorder.sent(code, chatId.channel(), answer.get(), delivered, sentAs);
             }
         }
     }

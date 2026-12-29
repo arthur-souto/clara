@@ -2,6 +2,8 @@ package io.github.arthursouto.claraapi.application.usecase;
 
 import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
 import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
+import io.github.arthursouto.claraapi.application.port.out.RefreshTokenStore;
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.application.port.out.UserRepository;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
@@ -13,7 +15,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +41,16 @@ class ProfileServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final PasswordHasher hasher = mock(PasswordHasher.class);
     private final PhotoStorage photos = mock(PhotoStorage.class);
-    private final ProfileService service = new ProfileService(users, hasher, photos);
+    private final RefreshTokenStore refreshTokens = mock(RefreshTokenStore.class);
+    private final TransactionRunner transaction = new TransactionRunner() {
+        @Override
+        public <T> T execute(Supplier<T> work) {
+            return work.get();
+        }
+    };
+    private final Clock clock = Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC);
+    private final ProfileService service =
+            new ProfileService(users, hasher, photos, refreshTokens, transaction, clock);
 
     @BeforeEach
     void anExistingUser() {
@@ -69,6 +84,26 @@ class ProfileServiceTest {
 
         assertThatThrownBy(() -> service.update(ANA_ID, "Ana", "bia@exemplo.com", "certa"))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void changesThePasswordAndEndsTheSessions() {
+        when(hasher.hash("uma senha nova")).thenReturn("novo hash");
+
+        service.changePassword(ANA_ID, "certa", "uma senha nova");
+
+        verify(users).updatePassword(ANA_ID, "novo hash");
+        verify(refreshTokens).revokeAll(ANA_ID, clock.instant());
+    }
+
+    @Test
+    void keepsThePasswordWhenTheRequestIsRefused() {
+        assertThatThrownBy(() -> service.changePassword(ANA_ID, "errada", "uma senha nova"))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThatThrownBy(() -> service.changePassword(ANA_ID, "certa", "curta"))
+                .isInstanceOf(BusinessRuleException.class);
+        verify(users, never()).updatePassword(any(), any());
+        verify(refreshTokens, never()).revokeAll(any(), any());
     }
 
     @Test

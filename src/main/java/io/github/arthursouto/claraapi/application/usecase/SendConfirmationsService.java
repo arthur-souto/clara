@@ -111,11 +111,11 @@ public class SendConfirmationsService implements SendConfirmationsUseCase {
         installations.save(asked, movement);
         String text = prefix + ConversationMessages.question(asked, settings.companyName());
         try {
-            messageSender.send(new OutgoingMessage(asked.chatId(), new MessageText(text)));
-            recorder.sent(code, messageSender.channel(), text, true);
+            var id = messageSender.send(new OutgoingMessage(asked.chatId(), new MessageText(text)));
+            recorder.sent(code, asked.chatId().channel(), text, true, id);
             return Delivery.SENT;
         } catch (MessageRejectedException exception) {
-            recorder.sent(code, messageSender.channel(), text, false);
+            recorder.sent(code, asked.chatId().channel(), text, false);
             return Delivery.REJECTED;
         }
     }
