@@ -84,6 +84,7 @@ final class ConversationColumns {
             case ADDRESS_CONFIRMED -> "ENDERECO_CONFIRMADO";
             case ADDRESS_REJECTED -> "ENDERECO_CONTESTADO";
             case ADDRESS_INFORMED -> "ENDERECO_INFORMADO";
+            case VISIT_KEPT -> "VISITA_MANTIDA";
         };
     }
 

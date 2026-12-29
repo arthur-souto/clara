@@ -72,6 +72,9 @@ public class SecurityConfig {
                             .permitAll();
                     // Telegram authenticates with its own secret header, checked by the controller.
                     requests.requestMatchers(HttpMethod.POST, "/telegram/webhook").permitAll();
+                    // Meta signs the body, and the check of the address carries a token; the controller checks both.
+                    requests.requestMatchers(HttpMethod.GET, "/whatsapp/webhook").permitAll();
+                    requests.requestMatchers(HttpMethod.POST, "/whatsapp/webhook").permitAll();
                     requests.requestMatchers(HttpMethod.GET,
                             "/.well-known/jwks.json", "/api/features", "/actuator/health").permitAll();
                     requests.requestMatchers("/error").permitAll();

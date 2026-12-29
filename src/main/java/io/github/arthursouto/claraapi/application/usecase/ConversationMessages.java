@@ -53,7 +53,10 @@ final class ConversationMessages {
     static final String ASK_LANDMARK =
             "Localização recebida. Quer deixar um ponto de referência? Escreva, ou responda \"pular\".";
 
-    static final String PLACE_DONE = "Tudo certo. Até a visita!";
+    static final String PLACE_DONE =
+            "Tudo certo. Até a visita!\n\nSe precisar mudar, responda \"remarcar\" ou \"cancelar\".";
+
+    static final String KEEP_HINT = "\n\nSe preferir manter a visita como está, responda \"voltar\".";
 
     private static final String YES_OR_NO = "\n1. Sim\n2. Não";
 
@@ -92,9 +95,11 @@ final class ConversationMessages {
 
     /** As {@link #question(Installation, String)}, naming the address when that is what is being asked. */
     static String question(Installation installation, String companyName, InstallationRepository installations) {
-        return installation.step() == ConversationStep.AWAITING_ADDRESS
-                ? askAddress(installations.addressOf(installation.code()).orElse(null))
-                : question(installation, companyName);
+        if (installation.step() == ConversationStep.AWAITING_ADDRESS) {
+            return askAddress(installations.addressOf(installation.code()).orElse(null));
+        }
+        String question = question(installation, companyName);
+        return installation.changingVisit() ? question + KEEP_HINT : question;
     }
 
     /** What to ask about an installation, according to where its conversation stopped. */
@@ -120,6 +125,20 @@ final class ConversationMessages {
             case AWAITING_PHOTO -> ASK_PHOTO;
             case FINISHED -> ALREADY_ANSWERED;
         };
+    }
+
+    static String visit(Installation installation) {
+        return "%s, no turno da %s".formatted(
+                installation.date().format(DATE_FORMAT), describe(installation.shift()));
+    }
+
+    /** Which visit to change, when there is more than one. */
+    static String chooseVisit(List<Appointment> visits, String command) {
+        return "Você tem mais de uma visita confirmada. Qual delas?\n\n" + visits.stream()
+                .limit(LIST_LIMIT)
+                .map(appointment -> "Nº %d, %s → /%s_%d".formatted(
+                        appointment.number(), visit(appointment.installation()), command, appointment.number()))
+                .collect(Collectors.joining("\n"));
     }
 
     static String rescheduled(Reschedule reschedule) {

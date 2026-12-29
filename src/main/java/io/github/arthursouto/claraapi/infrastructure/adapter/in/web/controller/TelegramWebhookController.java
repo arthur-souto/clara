@@ -58,14 +58,14 @@ public class TelegramWebhookController {
 
     private void handle(IncomingMessage message) {
         TelegramUpdateMapper.toInvitationCode(message).ifPresentOrElse(
-                code -> start(message.updateId(), code, message.chatId()),
+                code -> start(message.messageId(), code, message.chatId()),
                 () -> reply(message));
     }
 
-    private void start(long updateId, InvitationCode code, ChatId chatId) {
-        JsonLog.info(LOGGER, "Starting conversation", "message", new ChatLog(chatId.value()));
+    private void start(String messageId, InvitationCode code, ChatId chatId) {
+        JsonLog.info(LOGGER, "Starting conversation", "message", ChatLog.of(chatId));
         try {
-            startConversation.start(updateId, code, chatId);
+            startConversation.start(messageId, code, chatId);
         } catch (ConflictException exception) {
             JsonLog.warn(LOGGER, "Invitation refused", "failure",
                     new RefusalLog(chatId.value(), exception.getMessage()));
@@ -74,7 +74,7 @@ public class TelegramWebhookController {
     }
 
     private void reply(IncomingMessage message) {
-        MessageLog log = new MessageLog(message.chatId().value(), message.text().value().length());
+        MessageLog log = new MessageLog(ChatLog.of(message.chatId()).chatId(), message.text().value().length());
         JsonLog.info(LOGGER, "Replying to message", "message", log);
         replyToMessage.reply(message);
     }

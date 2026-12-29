@@ -29,10 +29,10 @@ final class SummarySheet {
     }
 
     void write(String title, String subtitle, java.util.List<ReportEntry> entries) {
-        for (int column = 0; column < 6; column++) {
+        for (int column = 0; column < 7; column++) {
             sheet.setColumnWidth(column, (column == 0 ? 28 : 19) * 256);
         }
-        Cells.heading(sheet, styles, 5, title, subtitle);
+        Cells.heading(sheet, styles, 6, title, subtitle);
         filters(entries);
         table(entries.size());
         indicators(entries.size());
@@ -126,6 +126,8 @@ final class SummarySheet {
                 + "+" + avoided(AppointmentOutcome.RESCHEDULE_REQUESTED, lastDataRow), false);
         indicator(5, "Sem canal no bot", "COUNTIFS(" + column("Q", lastDataRow) + ",\"" + Labels.NO + "\","
                 + criteria(lastDataRow) + "," + counted(lastDataRow) + ")", false);
+        indicator(6, "Mudaram após confirmar", "COUNTIFS(" + column("AC", lastDataRow) + ",\"" + Labels.YES + "\","
+                + criteria(lastDataRow) + ")", false);
         sheet.getRow(6).setHeightInPoints(34);
     }
 

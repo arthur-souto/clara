@@ -1,5 +1,6 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.out.telegram;
 
+import java.util.Optional;
 import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
 import io.github.arthursouto.claraapi.application.exceptions.MessageRejectedException;
 import io.github.arthursouto.claraapi.application.port.out.MessageSender;
@@ -27,7 +28,7 @@ public class TelegramMessageSender implements MessageSender {
     }
 
     @Override
-    public void send(OutgoingMessage message) {
+    public Optional<String> send(OutgoingMessage message) {
         SendMessageRequest request = new SendMessageRequest(message.chatId().value(), message.text().value());
         try {
             restClient.post()
@@ -38,6 +39,7 @@ public class TelegramMessageSender implements MessageSender {
                     .toBodilessEntity();
             MessageLog log = new MessageLog(request.chatId(), request.text().length());
             JsonLog.info(LOGGER, "Message sent to Telegram", "message", log);
+            return Optional.empty();
         } catch (HttpClientErrorException exception) {
             if (exception.getStatusCode().isSameCodeAs(HttpStatus.TOO_MANY_REQUESTS)) {
                 throw new MessageDeliveryException(describe(exception));

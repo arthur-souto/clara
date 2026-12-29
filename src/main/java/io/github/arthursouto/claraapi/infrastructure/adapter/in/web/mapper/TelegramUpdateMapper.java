@@ -27,20 +27,20 @@ public final class TelegramUpdateMapper {
         var location = message.location();
         if (location != null && location.latitude() != null && location.longitude() != null) {
             return Optional.of(new IncomingMessage(
-                    update.updateId(), new ChatId(message.chat().id()), new MessageText("(localização)"),
+                    String.valueOf(update.updateId()), new ChatId(message.chat().id()), new MessageText("(localização)"),
                     new Location(location.latitude(), location.longitude())));
         }
         var photo = message.photo();
         if (photo != null && !photo.isEmpty() && photo.getLast().fileId() != null) {
             return Optional.of(new IncomingMessage(
-                    update.updateId(), new ChatId(message.chat().id()), new MessageText("(foto)"),
+                    String.valueOf(update.updateId()), new ChatId(message.chat().id()), new MessageText("(foto)"),
                     null, photo.getLast().fileId()));
         }
         if (message.text() == null) {
             return Optional.empty();
         }
         return Optional.of(new IncomingMessage(
-                update.updateId(), new ChatId(message.chat().id()), new MessageText(message.text())));
+                String.valueOf(update.updateId()), new ChatId(message.chat().id()), new MessageText(message.text())));
     }
 
     public static Optional<InvitationCode> toInvitationCode(IncomingMessage message) {

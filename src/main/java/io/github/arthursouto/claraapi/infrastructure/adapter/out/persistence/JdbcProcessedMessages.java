@@ -21,26 +21,42 @@ public class JdbcProcessedMessages implements ProcessedMessages {
     }
 
     @Override
-    public Optional<String> claim(ChatId chatId, long updateId) {
-        int claimed = jdbc.sql("insert into mensagem_processada (chat_id, update_id) values (?, ?) "
+    public Optional<String> claim(ChatId chatId, String messageId) {
+        int claimed = jdbc.sql("insert into mensagem_processada (canal, chat_id, mensagem_id) values (?, ?, ?) "
                         + "on conflict do nothing")
-                .params(chatId.value(), updateId)
+                .params(chatId.channel().name(), chatId.value(), messageId)
                 .update();
         if (claimed == 1) {
             return Optional.empty();
         }
-        JsonLog.info(LOGGER, "Repeated update, answering again without changes", "message",
-                new ChatLog(chatId.value()));
-        return Optional.of(jdbc.sql("select resposta from mensagem_processada where chat_id = ? and update_id = ?")
-                .params(chatId.value(), updateId)
+        JsonLog.info(LOGGER, "Repeated message, nothing changes", "message", ChatLog.of(chatId));
+        // Taking the mark in the same statement lets only one of two repeated deliveries send it.
+        int resend = jdbc.sql("update mensagem_processada set envio_falhou = false "
+                        + "where canal = ? and chat_id = ? and mensagem_id = ? and envio_falhou")
+                .params(chatId.channel().name(), chatId.value(), messageId)
+                .update();
+        if (resend == 0) {
+            return Optional.of("");
+        }
+        return Optional.of(jdbc.sql(
+                        "select resposta from mensagem_processada where canal = ? and chat_id = ? and mensagem_id = ?")
+                .params(chatId.channel().name(), chatId.value(), messageId)
                 .query(String.class)
                 .single());
     }
 
     @Override
-    public void remember(ChatId chatId, long updateId, String answer) {
-        jdbc.sql("update mensagem_processada set resposta = ? where chat_id = ? and update_id = ?")
-                .params(answer, chatId.value(), updateId)
+    public void remember(ChatId chatId, String messageId, String answer) {
+        jdbc.sql("update mensagem_processada set resposta = ? where canal = ? and chat_id = ? and mensagem_id = ?")
+                .params(answer, chatId.channel().name(), chatId.value(), messageId)
+                .update();
+    }
+
+    @Override
+    public void failed(ChatId chatId, String messageId) {
+        jdbc.sql("update mensagem_processada set envio_falhou = true "
+                        + "where canal = ? and chat_id = ? and mensagem_id = ?")
+                .params(chatId.channel().name(), chatId.value(), messageId)
                 .update();
     }
 }

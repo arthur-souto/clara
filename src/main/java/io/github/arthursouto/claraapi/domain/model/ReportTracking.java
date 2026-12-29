@@ -16,7 +16,9 @@ public record ReportTracking(
         VisitResult visit,
         Place place,
         Checklist checklist,
-        long messages) {
+        long messages,
+        /** Had confirmed, and afterwards called off or moved the visit. */
+        boolean changedAfterConfirmation) {
 
-    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null, null, Checklist.NONE, 0);
+    public static final ReportTracking NONE = new ReportTracking(null, null, null, null, false, false, null, null, Checklist.NONE, 0, false);
 }

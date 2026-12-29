@@ -20,9 +20,9 @@ import java.util.Optional;
 public class JdbcCustomerAdministration implements CustomerAdministration {
 
     private static final String SELECT = """
-            select c.id, c.nome, c.telefone, c.endereco, c.teste, c.nao_contatar, c.chat_id is not null as messaged,
+            select c.id, c.nome, c.telefone, c.endereco, c.teste, c.nao_contatar, (c.chat_id is not null or c.whatsapp_id is not null) as messaged,
                    (select max(m.registrada_em) from movimentacao m join instalacao i on i.id = m.instalacao_id
-                     where i.cliente_id = c.id and c.chat_id is not null) as last_message,
+                     where i.cliente_id = c.id and (c.chat_id is not null or c.whatsapp_id is not null)) as last_message,
                    (select count(*) from instalacao i where i.cliente_id = c.id) as installations
               from cliente c""";
 
@@ -46,7 +46,7 @@ public class JdbcCustomerAdministration implements CustomerAdministration {
             params.put("text", Sql.contains(text));
         }
         if (onlyMessaged) {
-            where.add("c.chat_id is not null");
+            where.add("(c.chat_id is not null or c.whatsapp_id is not null)");
         }
         if (onlyTest) {
             where.add("c.teste");
@@ -109,7 +109,10 @@ public class JdbcCustomerAdministration implements CustomerAdministration {
     public void delete(long id) {
         // History rows (movimentacao) go with their installation; the rest has to be removed here, in order.
         List.of(
-                        "delete from mensagem_processada where chat_id = (select chat_id from cliente where id = :id)",
+                        "delete from mensagem_processada where (canal, chat_id) in ("
+                                + "select 'TELEGRAM', chat_id from cliente where id = :id and chat_id is not null "
+                                + "union select 'WHATSAPP', cast(whatsapp_id as bigint) from cliente "
+                                + "where id = :id and whatsapp_id is not null)",
                         "delete from resposta where instalacao_id in (select id from instalacao where cliente_id = :id)",
                         "delete from instalacao where cliente_id = :id",
                         "delete from cliente where id = :id")

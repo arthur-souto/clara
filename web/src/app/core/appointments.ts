@@ -40,6 +40,8 @@ export interface Checklist {
   /** Falso enquanto o endereço que o cliente contestou não for conferido. */
   addressRight: boolean | null;
   newAddress: string | null;
+  /** Pediu para cancelar ou remarcar uma visita confirmada e não terminou. */
+  changeRequested: boolean;
 }
 
 /** O que impede a instalação, segundo o próprio cliente ou quem olhou a foto. */
@@ -48,6 +50,7 @@ export function problems(checklist: Checklist | undefined): string[] {
     return [];
   }
   return [
+    checklist.changeRequested && 'Pediu para cancelar ou remarcar e não terminou',
     checklist.adultPresent === false && 'Sem adulto no local',
     checklist.powerOutlet === false && 'Sem ponto de energia',
     checklist.access === false && 'Acesso não liberado',
@@ -100,6 +103,7 @@ export const MOVEMENT_LABELS = {
   ADDRESS_CONFIRMED: 'Endereço confirmado',
   ADDRESS_REJECTED: 'Endereço contestado',
   ADDRESS_INFORMED: 'Novo endereço informado',
+  VISIT_KEPT: 'Manteve a visita',
 };
 
 export function formatDay(date: string, shift: Shift | null): string {

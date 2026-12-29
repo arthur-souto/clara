@@ -3,6 +3,7 @@ package io.github.arthursouto.claraapi.application.port.out;
 import io.github.arthursouto.claraapi.domain.model.Check;
 import io.github.arthursouto.claraapi.domain.model.Location;
 import io.github.arthursouto.claraapi.domain.model.Appointment;
+import java.time.LocalDate;
 import java.util.List;
 import io.github.arthursouto.claraapi.domain.model.ChatId;
 import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
@@ -56,4 +57,10 @@ public interface InstallationRepository {
     void savePhoto(InvitationCode code, String photoId);
 
     void recordAnswer(InvitationCode code, CustomerAnswer answer);
+
+    /** Numbers of the confirmed visits of this chat from {@code today} on that have no result yet. */
+    List<Long> confirmedVisitsAhead(ChatId chatId, LocalDate today);
+
+    /** Number of the nearest visit of this chat from {@code today} on that was not answered yet. */
+    Optional<Long> nextPendingVisit(ChatId chatId, LocalDate today);
 }

@@ -22,6 +22,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +51,16 @@ class StartConversationServiceTest {
     private final List<OutgoingMessage> sent = new ArrayList<>();
     private final List<Movement> movements = new ArrayList<>();
     private final InstallationRepository repository = new InstallationRepository() {
+        @Override
+        public Optional<Long> nextPendingVisit(ChatId chatId, LocalDate today) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public List<Long> confirmedVisitsAhead(ChatId chatId, LocalDate today) {
+            throw new UnsupportedOperationException();
+        }
+
         @Override
         public Optional<Installation> findByCode(InvitationCode code) {
             return Optional.ofNullable(stored.get(code));
@@ -132,15 +144,25 @@ class StartConversationServiceTest {
         }
     };
     private final Map<String, String> answered = new HashMap<>();
+    private final Set<String> unsent = new HashSet<>();
     private final ProcessedMessages processed = new ProcessedMessages() {
         @Override
-        public Optional<String> claim(ChatId chatId, long updateId) {
-            return Optional.ofNullable(answered.get(chatId.value() + ":" + updateId));
+        public Optional<String> claim(ChatId chatId, String messageId) {
+            String key = chatId.value() + ":" + messageId;
+            if (!answered.containsKey(key)) {
+                return Optional.empty();
+            }
+            return Optional.of(unsent.remove(key) ? answered.get(key) : "");
         }
 
         @Override
-        public void remember(ChatId chatId, long updateId, String answer) {
-            answered.put(chatId.value() + ":" + updateId, answer);
+        public void remember(ChatId chatId, String messageId, String answer) {
+            answered.put(chatId.value() + ":" + messageId, answer);
+        }
+
+        @Override
+        public void failed(ChatId chatId, String messageId) {
+            unsent.add(chatId.value() + ":" + messageId);
         }
     };
     private final StartConversationService service = new StartConversationService(
@@ -149,6 +171,7 @@ class StartConversationServiceTest {
             message -> {
                 events.add("send");
                 sent.add(message);
+                return Optional.empty();
             },
             processed,
             "Acme", Recorders.into(new ArrayList<>()));
@@ -161,7 +184,7 @@ class StartConversationServiceTest {
 
     @Test
     void linksTheChatAndAsksForConfirmation() {
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(stored.get(CODE).chatId()).isEqualTo(CHAT);
         assertThat(sent).containsExactly(CONFIRMATION);
@@ -169,18 +192,18 @@ class StartConversationServiceTest {
 
     @Test
     void waitsForTheAnswer() {
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(stored.get(CODE).step()).isEqualTo(ConversationStep.AWAITING_CONFIRMATION);
     }
 
     @Test
     void doesNotReopenAnAnsweredConversation() {
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
         stored.put(CODE, stored.get(CODE).confirm());
         sent.clear();
 
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(stored.get(CODE).status()).isEqualTo(InstallationStatus.CONFIRMED);
         assertThat(sent).containsExactly(new OutgoingMessage(
@@ -189,30 +212,30 @@ class StartConversationServiceTest {
 
     @Test
     void keepsTheHistoryOfTheLink() {
-        service.start(++updates, CODE, CHAT);
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(movements).containsExactly(Movement.CONVERSATION_STARTED, Movement.LINK_REOPENED);
     }
 
     @Test
     void sendsOnlyAfterTheTransactionCommits() {
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(events).containsExactly("begin", "commit", "send");
     }
 
     @Test
     void asksAgainInTheSameChat() {
-        service.start(++updates, CODE, CHAT);
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
 
         assertThat(sent).containsExactly(CONFIRMATION, CONFIRMATION);
     }
 
     @Test
     void tellsWhenTheInvitationIsUnknown() {
-        service.start(++updates, new InvitationCode("other"), CHAT);
+        service.start(nextId(), new InvitationCode("other"), CHAT);
 
         assertThat(sent).containsExactly(new OutgoingMessage(
                 CHAT, new MessageText("Não encontrei esse convite. Confira o link que você recebeu.")));
@@ -220,20 +243,20 @@ class StartConversationServiceTest {
 
     @Test
     void doesNotAnswerAnotherChat() {
-        service.start(++updates, CODE, CHAT);
+        service.start(nextId(), CODE, CHAT);
         sent.clear();
 
-        assertThatThrownBy(() -> service.start(++updates, CODE, new ChatId(6))).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.start(nextId(), CODE, new ChatId(6))).isInstanceOf(ConflictException.class);
         assertThat(stored.get(CODE).chatId()).isEqualTo(CHAT);
         assertThat(sent).isEmpty();
     }
 
     @Test
     void answersARedeliveryWithoutRecordingItAgain() {
-        service.start(1, CODE, CHAT);
-        service.start(1, CODE, CHAT);
+        service.start("1", CODE, CHAT);
+        service.start("1", CODE, CHAT);
 
-        assertThat(sent).containsExactly(CONFIRMATION, CONFIRMATION);
+        assertThat(sent).containsExactly(CONFIRMATION);
         assertThat(movements).containsExactly(Movement.CONVERSATION_STARTED);
     }
 
@@ -243,5 +266,9 @@ class StartConversationServiceTest {
 
         assertThat(sent).containsExactly(new OutgoingMessage(CHAT, new MessageText(
                 "Não foi possível usar esse convite neste chat. Envie /agendamentos para ver os seus.")));
+    }
+
+    private String nextId() {
+        return String.valueOf(++updates);
     }
 }

@@ -50,6 +50,27 @@ public class JdbcConversationArchive implements ConversationArchive {
     }
 
     @Override
+    public void keep(InvitationCode session, ChatMessage message, String externalId) {
+        keep(session, message);
+        jdbc.sql("""
+                update mensagem set id_externo = :id
+                 where id = (select m.id from mensagem m join instalacao i on i.id = m.instalacao_id
+                              where i.codigo_convite = :code and m.enviada_pela_empresa
+                              order by m.id desc limit 1)""")
+                .param("id", externalId)
+                .param("code", session.value())
+                .update();
+    }
+
+    @Override
+    public void markUndelivered(Channel channel, String externalId) {
+        jdbc.sql("update mensagem set entregue = false where canal = :channel and id_externo = :id")
+                .param("channel", channel.name())
+                .param("id", externalId)
+                .update();
+    }
+
+    @Override
     public void keepAttachment(String photoId, byte[] content) {
         jdbc.sql("insert into anexo (foto_id, conteudo) values (:id, :content) on conflict (foto_id) do nothing")
                 .param("id", photoId)

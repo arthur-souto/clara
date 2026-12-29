@@ -78,6 +78,7 @@ final class Labels {
 
     static String of(FollowUp followUp) {
         return switch (followUp) {
+            case FINISH_CHANGE -> "Ligar: pediu para cancelar ou remarcar e não terminou";
             case CONFIRM_BY_PHONE -> "Ligar antes da visita: sem confirmação";
             case HANDLE_CANCELLATION -> "Suspender a visita e tentar reter o cliente";
             case ARRANGE_NEW_DATE -> "Confirmar a nova data e turno com o cliente";

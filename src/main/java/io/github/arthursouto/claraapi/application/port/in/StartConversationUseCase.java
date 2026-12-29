@@ -5,7 +5,7 @@ import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 
 public interface StartConversationUseCase {
 
-    void start(long updateId, InvitationCode code, ChatId chatId);
+    void start(String messageId, InvitationCode code, ChatId chatId);
 
     /** Tells the chat that the invitation it opened cannot be used there. */
     void refuse(ChatId chatId);

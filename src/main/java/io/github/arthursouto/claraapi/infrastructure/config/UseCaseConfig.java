@@ -1,5 +1,9 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.out.CustomerContacts;
+import io.github.arthursouto.claraapi.application.port.in.RecordDeliveryFailureUseCase;
+import io.github.arthursouto.claraapi.application.usecase.CustomerRecognition;
+import io.github.arthursouto.claraapi.application.usecase.RecordDeliveryFailureService;
 import io.github.arthursouto.claraapi.application.port.in.ImportInstallationsUseCase;
 import io.github.arthursouto.claraapi.application.usecase.ImportInstallationsService;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.spreadsheet.ExcelInstallationSpreadsheet;
@@ -75,6 +79,7 @@ public class UseCaseConfig {
             MessageSender messageSender,
             ProcessedMessages processed,
             SessionRecorder recorder,
+            CustomerContacts contacts,
             ClaraProperties properties) {
         return new ReplyToMessageService(
                 installations,
@@ -83,7 +88,13 @@ public class UseCaseConfig {
                 processed,
                 properties.companyName(),
                 Clock.system(properties.timeZone()),
-                recorder);
+                recorder,
+                new CustomerRecognition(contacts));
+    }
+
+    @Bean
+    RecordDeliveryFailureUseCase recordDeliveryFailureUseCase(ConversationArchive archive) {
+        return new RecordDeliveryFailureService(archive);
     }
 
     @Bean

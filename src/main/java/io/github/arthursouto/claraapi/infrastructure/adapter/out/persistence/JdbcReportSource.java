@@ -43,10 +43,21 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                   or exists (select 1 from movimentacao m
                               where m.instalacao_id = i.id and m.tipo = 'CHECKLIST_DISPENSADO')))""";
 
+    /** Confirmed, then asked to cancel or to move, and did not finish saying so. */
+    private static final String CHANGING = """
+            (i.status = 'CONFIRMADA'
+             and i.etapa in ('AGUARDANDO_MOTIVO', 'AGUARDANDO_DIA', 'AGUARDANDO_DIA_NOVAMENTE', 'AGUARDANDO_TURNO',
+                             'AGUARDANDO_TURNO_NOVAMENTE', 'AGUARDANDO_MOTIVO_REAGENDAR'))""";
+
+    /** A confirmation on record, and the visit is no longer on. */
+    private static final String CHANGED = """
+            (i.status in ('REAGENDAMENTO_SOLICITADO', 'CANCELAMENTO_SOLICITADO', 'EM_ATENDIMENTO')
+             and exists (select 1 from resposta a where a.instalacao_id = i.id and a.tipo = 'CONFIRMOU'))""";
+
     private static final String BLOCKED = """
             (i.endereco_confirmado is false or i.adulto_presente is false or i.ponto_energia is false or i.acesso_liberado is false
              or coalesce(i.foto_situacao in ('PENDENTE', 'REPROVADA'), false)
-             or """ + " " + UNANSWERED + ")";
+             or """ + " " + UNANSWERED + " or " + CHANGING + ")";
 
     private static final String SELECT = """
             select i.id, c.nome, c.telefone, c.endereco, i.data, i.turno, i.status,
@@ -59,18 +70,20 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                    i.reagendada_de,
                    (select n.id from instalacao n where n.reagendada_de = i.id) as reagendada_para,
                    i.confirmacao_enviada_em, i.lembrete_enviado_em,
-                   c.chat_id is not null as vinculado, c.teste, i.visita_resultado,
+                   (c.chat_id is not null or c.whatsapp_id is not null) as vinculado, c.teste, i.visita_resultado,
                    c.latitude, c.longitude, c.ponto_referencia,
                    i.adulto_presente, i.ponto_energia, i.acesso_liberado, i.foto_situacao,
                    i.endereco_confirmado, i.endereco_informado,
                    (select count(*) from mensagem g where g.instalacao_id = i.id) as mensagens,
-                   %s as sem_resposta
+                   %s as sem_resposta,
+                   %s as alterando,
+                   %s as mudou
               from instalacao i
               join cliente c on c.id = i.cliente_id
               left join lateral (select * from resposta
                                   where instalacao_id = i.id
                                   order by id desc limit 1) r on true
-            """.formatted(ASKED_TO_RESCHEDULE, UNANSWERED);
+            """.formatted(ASKED_TO_RESCHEDULE, UNANSWERED, CHANGING, CHANGED);
 
     private static final String NOT_REPLACED = "not exists (select 1 from instalacao n where n.reagendada_de = i.id)";
 
@@ -148,7 +161,9 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
             params.put("shift", ConversationColumns.of(search.shift()));
         }
         if (search.linked() != null) {
-            where.add(search.linked() ? "c.chat_id is not null" : "c.chat_id is null");
+            where.add(search.linked()
+                    ? "(c.chat_id is not null or c.whatsapp_id is not null)"
+                    : "(c.chat_id is null and c.whatsapp_id is null)");
         }
         if (search.testCustomer() != null) {
             where.add(search.testCustomer() ? "c.teste" : "not c.teste");
@@ -214,7 +229,8 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                         JdbcVisitLedger.result(row.getString("visita_resultado")),
                         place(row),
                         checklist(row),
-                        row.getLong("mensagens")));
+                        row.getLong("mensagens"),
+                        row.getBoolean("mudou")));
     }
 
     private static Checklist checklist(ResultSet row) throws SQLException {
@@ -231,7 +247,8 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                 },
                 row.getBoolean("sem_resposta"),
                 row.getObject("endereco_confirmado", Boolean.class),
-                row.getString("endereco_informado"));
+                row.getString("endereco_informado"),
+                row.getBoolean("alterando"));
     }
 
     private static Place place(ResultSet row) throws SQLException {

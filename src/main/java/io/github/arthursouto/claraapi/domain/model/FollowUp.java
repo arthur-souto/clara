@@ -5,6 +5,8 @@ import java.util.Optional;
 
 /** What the company still has to do about an appointment, in order of urgency. */
 public enum FollowUp {
+    /** Asked to cancel or to move a confirmed visit, and did not finish. */
+    FINISH_CHANGE(Priority.HIGH),
     CONFIRM_BY_PHONE(Priority.HIGH),
     HANDLE_CANCELLATION(Priority.HIGH),
     ARRANGE_NEW_DATE(Priority.HIGH),
