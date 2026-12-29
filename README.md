@@ -1,6 +1,6 @@
 # clara-api
 
-Bot do Telegram para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
+Bot do Telegram e do WhatsApp para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
 O bot confirma a visita, pergunta o que pode fazer o técnico perder a viagem (endereço, localização e condições do local) e trata reagendamentos e cancelamentos. Ele pode [escrever sozinho](#confirmação-automática) na véspera e no dia. O cliente também consulta os próprios agendamentos.
 
@@ -31,7 +31,7 @@ io.github.arthursouto.claraapi
 │   └── usecase       implementação dos casos de uso
 └── infrastructure
     ├── adapter.in    webhook, API do painel, login e filtro de token
-    ├── adapter.out   Telegram, PostgreSQL (JPA e JDBC), Excel (Apache POI), imagem da conversa, senha e token, R2 (S3)
+    ├── adapter.out   Telegram, WhatsApp, PostgreSQL (JPA e JDBC), Excel (Apache POI), imagem da conversa, senha e token, R2 (S3)
     ├── config        beans e propriedades
     └── logging       logs em JSON
 ```
@@ -39,6 +39,8 @@ io.github.arthursouto.claraapi
 Um pacote só existe quando há uma classe real nele. O painel Angular fica em `web/`.
 
 ## Como rodar
+
+O passo a passo para ligar o bot nos dois canais, com os webhooks, está em [docs/como-ligar.md](docs/como-ligar.md).
 
 Você precisa de Java 25, Docker, Node.js (para o painel) e, para receber mensagens do Telegram, do ngrok.
 
@@ -68,6 +70,7 @@ As variáveis vêm do ambiente ou de um arquivo `.env` na raiz, sem aspas e sem 
 | `TELEGRAM_BOT_TOKEN` | sim | | token do bot |
 | `TELEGRAM_WEBHOOK_SECRET` | sim | | confere se a chamada ao webhook veio do Telegram |
 | `TELEGRAM_BOT_USERNAME` | só com `asUrl=true` | | nome do bot, sem `@`, usado no link de convite |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | não (as quatro ou nenhuma) | | ligam o [WhatsApp](#whatsapp) |
 | `CLARA_COMPANY_NAME` | não | `Clara` | nome da empresa na mensagem; se definida, não pode ficar vazia |
 | `CLARA_TIME_ZONE` | não | `America/Sao_Paulo` | fuso usado para saber o dia de hoje no reagendamento e mostrar os horários do relatório |
 | `CLARA_CONFIRMATIONS_ENABLED` | não | `false` | [confirmação automática](#confirmação-automática) |
@@ -88,7 +91,23 @@ Com `CLARA_CONFIRMATIONS_ENABLED=true`, o bot escreve sozinho na véspera ou no 
 2. sem resposta em 30 minutos (`CLARA_REMINDER_AFTER`), envia um lembrete;
 3. sem resposta em mais 30 minutos (`CLARA_NO_ANSWER_AFTER`), marca como sem resposta. Uma resposta atrasada ainda vale.
 
-Só recebe quem já vinculou o chat pelo link de convite e não está marcado como "não contatar". Quem já foi perguntado sobre uma instalação só recebe a próxima depois de resolver a primeira. A aplicação começa a enviar assim que sobe, por isso vem desligada.
+Só recebe quem já vinculou o chat do Telegram pelo link de convite e não está marcado como "não contatar". No WhatsApp o bot não escreve primeiro: isso exigiria templates aprovados. Quem já foi perguntado sobre uma instalação só recebe a próxima depois de resolver a primeira. A aplicação começa a enviar assim que sobe, por isso vem desligada.
+
+## WhatsApp
+
+Funciona ao lado do Telegram, pela Cloud API oficial da Meta (v23.0), só com texto livre. A resposta sai pelo canal em que o cliente escreveu, e a conversa de uma instalação é a mesma nos dois.
+
+- **Quem começa é o cliente.** Não há link de convite: ele escreve para o número, e o bot o reconhece pelo telefone cadastrado, com ou sem o nono dígito e o `55`. Se houver uma visita de hoje em diante ainda sem resposta, o bot pergunta sobre ela, sem tratar a primeira mensagem como resposta.
+- **Número desconhecido,** ou usado por dois clientes, recebe só um aviso, sem dado nenhum.
+- Trocar o telefone de um cliente desfaz o vínculo.
+- Mensagens sem número de telefone (contas que só mostram o nome de usuário) são ignoradas.
+- Localização e foto funcionam como no Telegram. O status `failed` marca a mensagem como não entregue na [conversa](#conversas).
+
+### Webhook
+
+No painel do app na Meta, em *WhatsApp > Configuração*, informe `https://SEU-DOMINIO/whatsapp/webhook`, o mesmo valor de `WHATSAPP_VERIFY_TOKEN` e assine o campo `messages`. A conta do WhatsApp Business também precisa estar inscrita no app.
+
+`GET /whatsapp/webhook` confere o verify token. `POST /whatsapp/webhook` só é aceito com `X-Hub-Signature-256` válida, calculada com `WHATSAPP_APP_SECRET` sobre o corpo recebido. Avisos de outros números da conta são ignorados.
 
 ## Bot do Telegram
 
@@ -106,6 +125,8 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | `3`, com a confirmação pendente | pergunta o motivo e, na resposta, registra o pedido de cancelamento |
 | outro texto, com a confirmação pendente | repete as opções uma vez; depois marca como em atendimento |
 | `/agendamentos` (ou `/start`, `menu`) | lista os agendamentos do chat, com o status |
+| `cancelar` ou `remarcar`, com visita confirmada de hoje em diante | diz qual é a visita e faz as mesmas perguntas do cancelamento ou do reagendamento; se houver mais de uma, pergunta qual |
+| `voltar`, no meio dessas perguntas | desiste da mudança: a visita continua confirmada |
 | `/pendentes` | lista só os que aguardam resposta |
 | `/responder_N` | pergunta sobre o agendamento `N`; o próximo `1`, `2` ou `3` vale para ele |
 | foto ou localização | guarda, se for o que o bot pediu; senão repete a pergunta em aberto |
@@ -183,7 +204,7 @@ docker compose exec -T postgres psql -U clara -d clara -c "SELECT * FROM movimen
 
 Depois do commit sai o log `Movement saved`, com o `installationId`. Os logs de uma mesma mensagem têm o mesmo `traceId`.
 
-Se o envio da resposta falha, o Telegram entrega a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada `update_id`: no reenvio o bot manda o mesmo texto, sem mudar o estado. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
+Se o envio da resposta falha, o Telegram ou a Meta entregam a mesma mensagem de novo. A tabela `mensagem_processada` guarda a resposta de cada mensagem (`update_id` ou `wamid`): no reenvio o bot manda o mesmo texto, sem mudar o estado. Uma mensagem já respondida e entregue de novo é ignorada. Esse texto pode conter o nome do cliente, e ainda não há limpeza automática.
 
 ## Depois da confirmação
 
@@ -210,7 +231,7 @@ A tela **Despacho** separa as visitas do período:
 | Grupo | Quem entra |
 |---|---|
 | Pode ir | confirmadas, sem nada em aberto |
-| Ligar antes | sem resposta, pendentes e em atendimento; e confirmadas com algum "não" no checklist, foto sem aprovação, endereço contestado ou perguntas sobre o local sem resposta |
+| Ligar antes | sem resposta, pendentes e em atendimento; e confirmadas com pedido de mudança não concluído, algum "não" no checklist, foto sem aprovação, endereço contestado ou perguntas sobre o local sem resposta |
 | Não vá | pediram reagendamento ou cancelamento |
 
 ## Conversas
@@ -243,10 +264,10 @@ Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de
 
 `GET /reports/appointments.xlsx` baixa uma planilha com quatro abas:
 
-- **Resumo:** taxas de resposta e de confirmação e totais por situação, com filtro por turno e período.
-- **Ações pendentes:** quem precisa de contato, por prioridade, com o que fazer.
+- **Resumo:** taxas de resposta e de confirmação, totais por situação e quantos mudaram depois de confirmar, com filtro por turno e período.
+- **Ações pendentes:** quem precisa de contato, por prioridade, com o que fazer. Inclui quem pediu para cancelar ou remarcar uma visita confirmada e não terminou.
 - **Agenda:** situação de cada data e turno.
-- **Agendamentos:** todos os registros, filtráveis, com o despacho (pode ir, ligar antes ou não vá), o reagendamento que liga um registro ao outro, quando o bot enviou a confirmação e o lembrete, se o cliente tem canal vinculado e se é de teste. Traz também o que o cliente informou sobre a visita (localização, checklist, foto e endereço) e o resultado registrado.
+- **Agendamentos:** todos os registros, filtráveis, com o despacho (pode ir, ligar antes ou não vá), o reagendamento que liga um registro ao outro, quando o bot enviou a confirmação e o lembrete, se o cliente tem canal vinculado e se é de teste. Traz também o que o cliente informou sobre a visita (localização, checklist, foto e endereço) e o resultado registrado. A última coluna diz se o cliente mudou a visita depois de confirmar.
 
 Um pedido de reagendamento que já virou um novo agendamento continua listado, mas não entra nas taxas, na agenda do dia nem nas ações pendentes, para a instalação não contar duas vezes.
 
@@ -271,7 +292,7 @@ A planilha aceita até 20.000 agendamentos (acima disso, 422: restrinja os filtr
 
 ## Autenticação
 
-`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, a renovação e o logout, o webhook do Telegram (que tem o próprio secret), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger. Qualquer rota nova nasce protegida.
+`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, a renovação e o logout, os webhooks do Telegram (que tem o próprio secret) e do WhatsApp (verify token e assinatura), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger. Qualquer rota nova nasce protegida.
 
 | Rota | O que faz |
 |---|---|
@@ -338,9 +359,24 @@ Em **Administrador → Clientes**: cadastro, edição, exclusão, marcadores e E
 | `GET /api/admin/customers.xlsx` | exporta |
 | `POST /api/admin/customers/import` | importa um `.xlsx` enviado no corpo (até 1 MB e 2000 linhas) |
 
-Os marcadores **Teste** e **Não contatar** são só uma identificação: o bot continua respondendo a quem escrever.
+O marcador **Teste** é só uma identificação. **Não contatar** tira o cliente da [confirmação automática](#confirmação-automática), inclusive do lembrete; o bot continua respondendo a quem escrever, e ele fica fora da [planilha de links de convite](#importação-de-instalações).
 
 Na importação, as colunas `Nome`, `Telefone` e `Endereço` são obrigatórias; `Teste` e `Não contatar` são opcionais (em branco vale Não, inclusive ao atualizar). O telefone identifica o cliente e é comparado exatamente como está escrito. Se alguma linha estiver errada, nada é importado.
+
+## Importação de instalações
+
+Na tela **Agendamentos**, o administrador baixa o modelo, preenche uma instalação por linha (`Nome`, `Telefone`, `Endereço`, `Data` em dia/mês/ano e `Turno` Manhã ou Tarde) e envia a planilha.
+
+- Se alguma linha estiver errada, nada é importado. O limite é de 500 linhas e 1 MB.
+- O telefone identifica o cliente: se ele já existe, o nome e o endereço passam a ser os da planilha.
+- O que já está cadastrado para o mesmo telefone, dia e turno é ignorado, então reenviar o arquivo não duplica.
+- **Baixar links de convite** gera uma planilha com o link do Telegram de cada visita pendente, de hoje em diante, menos as de clientes marcados como "Não contatar". O link permite responder pelo cliente, então trate o arquivo como dado pessoal.
+
+| Rota (só administrador) | O que faz |
+|---|---|
+| `GET /api/admin/installations/template.xlsx` | modelo vazio |
+| `POST /api/admin/installations/import` | importa o `.xlsx` enviado no corpo |
+| `GET /api/admin/installations/invitations.xlsx` | links de convite das visitas pendentes |
 
 ## Perfil e foto
 
@@ -348,6 +384,7 @@ Na importação, as colunas `Nome`, `Telefone` e `Endereço` são obrigatórias;
 |---|---|
 | `GET /api/me` | `id`, `name`, `email` e `hasPhoto` do usuário logado |
 | `PUT /api/me` | recebe `name`, `email` e `currentPassword`; a senha só é necessária para trocar o e-mail (`422` se errada, `409` se o e-mail já existe) |
+| `PUT /api/me/password` | recebe `currentPassword` e `newPassword` (12 a 72); encerra todas as sessões (`422` se a atual está errada ou a nova é igual ou curta demais) |
 | `GET /api/me/photo` | a imagem, ou `404` |
 | `PUT /api/me/photo` | a própria imagem no corpo: PNG, JPEG ou WebP, até 1 MB, conferida pelo conteúdo |
 | `DELETE /api/me/photo` | remove a foto |
