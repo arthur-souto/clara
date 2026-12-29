@@ -1,5 +1,7 @@
 package io.github.arthursouto.claraapi.domain.model;
 
+import java.util.UUID;
+
 import io.github.arthursouto.claraapi.domain.exceptions.InvalidInvitationCodeException;
 
 import java.util.regex.Pattern;
@@ -12,5 +14,9 @@ public record InvitationCode(String value) {
         if (value == null || !FORMAT.matcher(value).matches()) {
             throw new InvalidInvitationCodeException("Invitation code must have 1 to 64 letters, digits, '_' or '-'");
         }
+    }
+
+    public static InvitationCode random() {
+        return new InvitationCode(UUID.randomUUID().toString().replace("-", ""));
     }
 }

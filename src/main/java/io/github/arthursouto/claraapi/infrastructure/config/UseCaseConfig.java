@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.in.ImportInstallationsUseCase;
+import io.github.arthursouto.claraapi.application.usecase.ImportInstallationsService;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.spreadsheet.ExcelInstallationSpreadsheet;
 import io.github.arthursouto.claraapi.application.usecase.ReviewAddressService;
 import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
 import io.github.arthursouto.claraapi.application.port.in.ReviewAddressUseCase;
@@ -142,6 +145,13 @@ public class UseCaseConfig {
     RegisterInstallationUseCase registerInstallationUseCase(
             InstallationRegistry registry, TransactionRunner transaction, ClaraProperties properties) {
         return new RegisterInstallationService(registry, transaction, Clock.system(properties.timeZone()));
+    }
+
+    @Bean
+    ImportInstallationsUseCase importInstallationsUseCase(UserRepository users, InstallationRegistry registry,
+            TransactionRunner transaction, ClaraProperties properties) {
+        return new ImportInstallationsService(users, registry, new ExcelInstallationSpreadsheet(), transaction,
+                Clock.system(properties.timeZone()));
     }
 
     @Bean

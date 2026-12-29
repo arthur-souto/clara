@@ -41,6 +41,17 @@ public interface InstallationJpaRepository extends JpaRepository<InstallationEnt
     @Query("select i from InstallationEntity i join fetch i.customer c where i.id = :id and c.chatId = :chatId")
     Optional<InstallationEntity> lockByIdAndChatId(@Param("id") long id, @Param("chatId") long chatId);
 
+    @Query("""
+            select count(i) > 0 from InstallationEntity i
+             where i.customer.phone = :phone and i.date = :date and i.shift = :shift""")
+    boolean isRegistered(@Param("phone") String phone, @Param("date") LocalDate date, @Param("shift") String shift);
+
+    @Query("""
+            select i from InstallationEntity i join fetch i.customer c
+             where i.status = 'PENDENTE' and i.date >= :from and c.doNotContact = false
+             order by i.date, i.shift, i.id""")
+    List<InstallationEntity> findPendingFrom(@Param("from") LocalDate from);
+
     @Modifying
     @Query("""
             update InstallationEntity i

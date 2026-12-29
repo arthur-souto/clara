@@ -3,6 +3,10 @@
   <fluent-button (click)="appointments.reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
 </header>
 
+@if (me.value()?.admin) {
+  <app-installation-import (imported)="appointments.reload()" />
+}
+
 <div class="card form">
   <h2>Filtros</h2>
 
