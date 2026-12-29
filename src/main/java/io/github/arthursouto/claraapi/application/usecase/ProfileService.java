@@ -3,6 +3,8 @@ package io.github.arthursouto.claraapi.application.usecase;
 import io.github.arthursouto.claraapi.application.port.in.ProfileUseCase;
 import io.github.arthursouto.claraapi.application.port.out.PasswordHasher;
 import io.github.arthursouto.claraapi.application.port.out.PhotoStorage;
+import io.github.arthursouto.claraapi.application.port.out.RefreshTokenStore;
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.application.port.out.UserRepository;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
 import io.github.arthursouto.claraapi.domain.exceptions.ConflictException;
@@ -11,6 +13,7 @@ import io.github.arthursouto.claraapi.domain.model.Profile;
 import io.github.arthursouto.claraapi.domain.model.ProfilePhoto;
 import io.github.arthursouto.claraapi.domain.model.StoredPhoto;
 import io.github.arthursouto.claraapi.domain.model.User;
+import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,7 +24,15 @@ public class ProfileService implements ProfileUseCase {
     private final PasswordHasher hasher;
     private final PhotoStorage photos;
 
-    public ProfileService(UserRepository users, PasswordHasher hasher, PhotoStorage photos) {
+    private final RefreshTokenStore refreshTokens;
+    private final TransactionRunner transaction;
+    private final Clock clock;
+
+    public ProfileService(UserRepository users, PasswordHasher hasher, PhotoStorage photos,
+            RefreshTokenStore refreshTokens, TransactionRunner transaction, Clock clock) {
+        this.refreshTokens = refreshTokens;
+        this.transaction = transaction;
+        this.clock = clock;
         this.photos = photos;
         this.users = users;
         this.hasher = hasher;
@@ -50,6 +61,24 @@ public class ProfileService implements ProfileUseCase {
         }
         users.update(userId, name.strip(), newEmail);
         return find(userId);
+    }
+
+    @Override
+    public void changePassword(UUID userId, String currentPassword, String newPassword) {
+        User user = user(userId);
+        if (!hasher.matches(currentPassword, user.passwordHash())) {
+            throw new BusinessRuleException("The current password is incorrect");
+        }
+        CreateFirstUserService.requireValidPassword(newPassword);
+        if (newPassword.equals(currentPassword)) {
+            throw new BusinessRuleException("The new password must be different from the current one");
+        }
+        String hash = hasher.hash(newPassword);
+        transaction.execute(() -> {
+            users.updatePassword(userId, hash);
+            refreshTokens.revokeAll(userId, clock.instant());
+            return userId;
+        });
     }
 
     @Override

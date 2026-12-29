@@ -18,6 +18,8 @@ public interface UserRepository {
 
     void update(UUID id, String name, String email);
 
+    void updatePassword(UUID id, String passwordHash);
+
     Optional<StoredPhoto> findPhoto(UUID id);
 
     /** {@code null} removes the reference. */

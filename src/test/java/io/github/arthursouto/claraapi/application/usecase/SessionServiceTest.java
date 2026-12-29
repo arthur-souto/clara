@@ -95,6 +95,11 @@ class SessionServiceTest {
     private static UserRepository users() {
         return new UserRepository() {
         @Override
+        public void updatePassword(UUID id, String passwordHash) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public void update(UUID id, String name, String email) {
             throw new UnsupportedOperationException();
         }

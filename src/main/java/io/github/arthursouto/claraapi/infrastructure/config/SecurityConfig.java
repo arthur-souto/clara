@@ -162,8 +162,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    ProfileUseCase profileUseCase(UserRepository users, PasswordHasher hasher, PhotoStorage photos) {
-        return new ProfileService(users, hasher, photos);
+    ProfileUseCase profileUseCase(UserRepository users, PasswordHasher hasher, PhotoStorage photos,
+            RefreshTokenStore refreshTokens, TransactionRunner transaction) {
+        return new ProfileService(users, hasher, photos, refreshTokens, transaction, Clock.systemUTC());
     }
 
     @Bean

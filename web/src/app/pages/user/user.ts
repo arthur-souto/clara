@@ -12,6 +12,7 @@ import { squareImage } from '../../shared/resize-image';
 
 const KNOWN_ERRORS: Record<string, string> = {
   'The current password is incorrect': 'Senha atual incorreta.',
+  'The new password must be different from the current one': 'A senha nova precisa ser diferente da atual.',
   'This e-mail is already in use': 'Este e-mail já está em uso.',
   'The image storage is not available': 'O armazenamento de imagens está indisponível.',
 };
@@ -34,6 +35,12 @@ export class UserPage {
     currentPassword: [''],
   });
   private readonly typed = toSignal(this.form.controls.email.valueChanges, { initialValue: '' });
+
+  protected readonly passwordForm = inject(NonNullableFormBuilder).group({
+    current: ['', [Validators.required]],
+    next: ['', [Validators.required, Validators.minLength(12), Validators.maxLength(72)]],
+    repeat: ['', [Validators.required]],
+  });
 
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -75,6 +82,30 @@ export class UserPage {
     const body = { name, email, currentPassword: needsPassword ? currentPassword : null };
     await this.run(this.http.put<User>('/api/me', body), 'Dados salvos.', (me) => {
       this.form.reset({ name: me.name, email: me.email, currentPassword: '' });
+    });
+  }
+
+  protected invalidPassword(name: 'current' | 'next'): boolean {
+    const control = this.passwordForm.controls[name];
+    return control.invalid && control.touched;
+  }
+
+  protected async changePassword(): Promise<void> {
+    this.passwordForm.markAllAsTouched();
+    const me = this.user.value();
+    const { current, next, repeat } = this.passwordForm.getRawValue();
+    if (!me || this.passwordForm.invalid || this.busy()) {
+      return;
+    }
+    if (next !== repeat) {
+      this.fail('A confirmação é diferente da senha nova.');
+      return;
+    }
+    const body = { currentPassword: current, newPassword: next };
+    await this.run(this.http.put<void>('/api/me/password', body), 'Senha alterada. As outras sessões foram encerradas.', () => {
+      this.passwordForm.reset();
+      // A troca encerra todas as sessões: entra de novo para esta continuar. Se falhar, a tela de login aparece.
+      void this.auth.login(me.email, next).catch(() => this.auth.expired());
     });
   }
 

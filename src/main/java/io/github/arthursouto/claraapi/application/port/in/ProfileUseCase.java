@@ -12,6 +12,9 @@ public interface ProfileUseCase {
     /** Changing the e-mail, which is used to sign in, requires the current password. */
     Profile update(UUID userId, String name, String email, String currentPassword);
 
+    /** Requires the current password and ends every session, so that the person signs in again. */
+    void changePassword(UUID userId, String currentPassword, String newPassword);
+
     Optional<ProfilePhoto> photo(UUID userId);
 
     void changePhoto(UUID userId, byte[] content);

@@ -26,12 +26,16 @@ public class CreateFirstUserService implements CreateFirstUserUseCase {
         if (!users.isEmpty()) {
             return false;
         }
+        requireValidPassword(password);
+        users.add(name, email.strip().toLowerCase(Locale.ROOT), hasher.hash(password));
+        return true;
+    }
+
+    static void requireValidPassword(String password) {
         if (password.length() < MIN_PASSWORD
                 || password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw new BusinessRuleException("The password must have at least " + MIN_PASSWORD
                     + " characters and at most " + MAX_PASSWORD_BYTES + " bytes");
         }
-        users.add(name, email.strip().toLowerCase(Locale.ROOT), hasher.hash(password));
-        return true;
     }
 }
