@@ -17,7 +17,7 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 | RF03: Cliente confirma | feito, respondendo com o número `1` |
 | RF04: Cliente quer reagendar | feito; além do dia e do turno, o bot pergunta o motivo. A data deve ser de hoje até 90 dias |
 | RF05: Cliente desiste | feito, respondendo com o número `3` |
-| RF06: Resposta não entendida | feito, sem aviso ao atendente |
+| RF06: Resposta não entendida | feito; o cliente entra na fila da tela [Atendimento](../README.md#atendimento), sem notificação fora do painel |
 | RF07: Cliente não responde | feito, com a [confirmação automática](../README.md#confirmação-automática) ligada; o operador vê no painel, sem notificação |
 | RF09: Consultar agendamentos | feito |
 | RF08: Exportar para Excel | feito |

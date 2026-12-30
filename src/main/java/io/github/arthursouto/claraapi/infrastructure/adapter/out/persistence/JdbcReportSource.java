@@ -77,7 +77,9 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                    (select count(*) from mensagem g where g.instalacao_id = i.id) as mensagens,
                    %s as sem_resposta,
                    %s as alterando,
-                   %s as mudou
+                   %s as mudou,
+                   (select max(m.registrada_em) from movimentacao m
+                     where m.instalacao_id = i.id and m.tipo = 'ATENDIMENTO_CONCLUIDO') as atendida_em
               from instalacao i
               join cliente c on c.id = i.cliente_id
               left join lateral (select * from resposta
@@ -230,7 +232,8 @@ public class JdbcReportSource implements ReportSource, AppointmentSearchSource {
                         place(row),
                         checklist(row),
                         row.getLong("mensagens"),
-                        row.getBoolean("mudou")));
+                        row.getBoolean("mudou"),
+                        instant(row, "atendida_em")));
     }
 
     private static Checklist checklist(ResultSet row) throws SQLException {

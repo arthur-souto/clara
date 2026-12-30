@@ -104,6 +104,7 @@ export const MOVEMENT_LABELS = {
   ADDRESS_REJECTED: 'Endereço contestado',
   ADDRESS_INFORMED: 'Novo endereço informado',
   VISIT_KEPT: 'Manteve a visita',
+  ATTENDED: 'Atendimento concluído',
 };
 
 export function formatDay(date: string, shift: Shift | null): string {

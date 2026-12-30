@@ -574,6 +574,19 @@ class ReplyToMessageServiceTest {
         assertThat(sent.getLast()).startsWith("Não encontrei uma visita confirmada");
     }
 
+    @Test
+    void keepsWhatIsWrittenWhileWaitingForAnAttendant() {
+        say("talvez");
+        say("sei lá");
+        assertThat(stored.status()).isEqualTo(InstallationStatus.IN_SERVICE);
+
+        say("alguém pode me ligar?");
+        say("cancelar");
+
+        assertThat(sent.getLast()).isEqualTo("Anotado. Um atendente vai continuar a conversa com você.");
+        assertThat(stored.status()).isEqualTo(InstallationStatus.IN_SERVICE);
+    }
+
     private static final ChatId WHATSAPP = new ChatId(Channel.WHATSAPP, 555188887777L);
 
     @Test

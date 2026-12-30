@@ -1,0 +1,97 @@
+<header class="page-header">
+  <h1>Atendimento</h1>
+  <fluent-button (click)="reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
+</header>
+<p>Clientes que o bot não entendeu e que alguém precisa procurar. A lista se atualiza sozinha a cada 30 segundos.</p>
+
+@if (feedback()) {
+  <p class="toast" role="status"><app-icon name="check" />{{ feedback() }}</p>
+}
+
+@if (closing(); as item) {
+  <form class="card form" (submit)="save($event)">
+    <h2>Concluir o atendimento de {{ item.customerName }}</h2>
+    <label class="field">
+      Como terminou
+      <select (change)="resolution.set($any($event.target).value)">
+        <option value="CONFIRMED" [selected]="resolution() === 'CONFIRMED'">Vai estar em casa</option>
+        <option value="RESCHEDULED" [selected]="resolution() === 'RESCHEDULED'">Quer outro dia</option>
+        <option value="CANCELLED" [selected]="resolution() === 'CANCELLED'">Não quer mais a instalação</option>
+      </select>
+    </label>
+    @if (resolution() === 'RESCHEDULED') {
+      <label class="field span-2">
+        Novo dia
+        <input type="date" [min]="today()" [value]="newDate()" (change)="newDate.set($any($event.target).value)" />
+      </label>
+      <label class="field span-2">
+        Turno
+        <select (change)="newShift.set($any($event.target).value)">
+          <option value="MORNING" [selected]="newShift() === 'MORNING'">Manhã</option>
+          <option value="AFTERNOON" [selected]="newShift() === 'AFTERNOON'">Tarde</option>
+        </select>
+      </label>
+    }
+    @if (resolution() !== 'CONFIRMED') {
+      <label class="field">
+        Motivo
+        <input type="text" maxlength="500" [value]="note()" (input)="note.set($any($event.target).value)" />
+      </label>
+    }
+    <p class="wide">O bot não avisa o cliente: combine com ele antes de concluir.</p>
+    @if (error()) {
+      <p class="alert wide" role="alert">{{ error() }}</p>
+    }
+    <div class="actions">
+      <fluent-button appearance="primary" type="button" (click)="save($event)" [attr.disabled]="saving() ? '' : null">Concluir</fluent-button>
+      <fluent-button appearance="subtle" type="button" (click)="closing.set(null)">Voltar</fluent-button>
+    </div>
+  </form>
+}
+
+@if (waiting.error()) {
+  <p class="alert" role="alert">Não foi possível carregar os atendimentos. Confira se a API está rodando.</p>
+} @else if (!waiting.hasValue()) {
+  <p role="status">Carregando…</p>
+} @else {
+  @let data = waiting.value();
+  <section class="card">
+    <h2>Esperando atendimento ({{ data.total }})</h2>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Instalação</th><th>Cliente</th><th>Motivo</th><th>Última mensagem</th><th>Conversa</th><th>Ação</th></tr>
+        </thead>
+        <tbody>
+          @for (item of data.items; track item.number) {
+            <tr>
+              <td>{{ formatDay(item.date, item.shift) }}</td>
+              <td>
+                {{ item.customerName }}
+                <a class="sub" [href]="'tel:' + item.phone">{{ item.phone }}</a>
+                <a class="sub" target="_blank" rel="noopener noreferrer" [href]="whatsappLink(item.phone)">Abrir no WhatsApp</a>
+                <span class="sub">{{ item.address }}</span>
+              </td>
+              <td>
+                {{ subjects[item.subject] }}
+                @if (item.since) {
+                  <span class="sub">desde {{ item.since | date: 'dd/MM HH:mm' }}</span>
+                }
+              </td>
+              <td class="said">{{ item.lastMessage || '—' }}</td>
+              <td><app-conversation-button [customer]="item.customerName" [count]="item.messages" (opened)="talking.set(item)" /></td>
+              <td><fluent-button size="small" (click)="open(item)">Concluir</fluent-button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6">{{ data.total ? 'Nada nesta página.' : 'Ninguém esperando atendimento.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <app-pager [page]="data.page" [total]="data.total" [size]="data.size" (changed)="page.set($event)" />
+  </section>
+}
+
+@if (talking(); as item) {
+  <app-conversation [appointment]="item.number" [customer]="item.customerName" (closed)="talking.set(null)" />
+}

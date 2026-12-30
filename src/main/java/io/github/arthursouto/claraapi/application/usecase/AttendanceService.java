@@ -1,0 +1,84 @@
+package io.github.arthursouto.claraapi.application.usecase;
+
+import io.github.arthursouto.claraapi.application.port.in.AttendanceUseCase;
+import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
+import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
+import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
+import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
+import io.github.arthursouto.claraapi.domain.exceptions.ResourceNotFoundException;
+import io.github.arthursouto.claraapi.domain.model.Attendance;
+import io.github.arthursouto.claraapi.domain.model.CustomerAnswer;
+import io.github.arthursouto.claraapi.domain.model.Installation;
+import io.github.arthursouto.claraapi.domain.model.InvitationCode;
+import io.github.arthursouto.claraapi.domain.model.MessageText;
+import io.github.arthursouto.claraapi.domain.model.Movement;
+import io.github.arthursouto.claraapi.domain.model.PageQuery;
+import io.github.arthursouto.claraapi.domain.model.PageResult;
+import io.github.arthursouto.claraapi.domain.model.RequestedDay;
+import io.github.arthursouto.claraapi.domain.model.Reschedule;
+import io.github.arthursouto.claraapi.domain.model.Resolution;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.UUID;
+
+public class AttendanceService implements AttendanceUseCase {
+
+    private final AttendanceQueue queue;
+    private final InstallationRepository installations;
+    private final TransactionRunner transaction;
+    private final Clock clock;
+
+    public AttendanceService(
+            AttendanceQueue queue, InstallationRepository installations, TransactionRunner transaction, Clock clock) {
+        this.queue = queue;
+        this.installations = installations;
+        this.transaction = transaction;
+        this.clock = clock;
+    }
+
+    @Override
+    public PageResult<Attendance> waiting(PageQuery page) {
+        return queue.waiting(page);
+    }
+
+    @Override
+    public void resolve(long number, Resolution resolution) {
+        if (resolution.type() == Resolution.Type.RESCHEDULED) {
+            requireBookable(resolution.newDate());
+        }
+        transaction.execute(() -> {
+            Installation waiting = queue.lockWaiting(number)
+                    .flatMap(installations::findByCode)
+                    .orElseThrow(() -> new ResourceNotFoundException("Nobody is waiting with this number"));
+            switch (resolution.type()) {
+                case CONFIRMED -> {
+                    installations.save(waiting.confirmedByAttendant(), Movement.ATTENDED);
+                    installations.recordAnswer(waiting.code(), CustomerAnswer.confirmed());
+                }
+                case CANCELLED -> {
+                    installations.save(waiting.cancelledByAttendant(), Movement.ATTENDED);
+                    installations.recordAnswer(
+                            waiting.code(), CustomerAnswer.cancelled(new MessageText(resolution.note())));
+                }
+                case RESCHEDULED -> {
+                    Reschedule when = new Reschedule(resolution.newDate(), resolution.newShift());
+                    installations.save(waiting.rescheduledByAttendant(when), Movement.ATTENDED);
+                    installations.recordAnswer(
+                            waiting.code(), CustomerAnswer.rescheduled(when, new MessageText(resolution.note())));
+                    InvitationCode code = new InvitationCode(UUID.randomUUID().toString().replace("-", ""));
+                    installations.scheduleAgain(waiting.code(), code, when);
+                }
+            }
+            return number;
+        });
+    }
+
+    private void requireBookable(LocalDate day) {
+        LocalDate today = LocalDate.now(clock);
+        if (day.isBefore(today) || day.isAfter(today.plusDays(RequestedDay.MAX_DAYS_AHEAD))) {
+            throw new BusinessRuleException(
+                    "The new day must be between today and " + RequestedDay.MAX_DAYS_AHEAD + " days ahead");
+        }
+    }
+}

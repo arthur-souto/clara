@@ -1,0 +1,8 @@
+.said {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}

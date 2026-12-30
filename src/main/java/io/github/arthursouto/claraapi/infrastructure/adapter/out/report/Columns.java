@@ -82,10 +82,13 @@ final class Columns {
                     ? "Não terminou"
                     : Labels.yesNo(entry.tracking().changedAfterConfirmation()));
 
+    private static final Column ATTENDED = new Column("Atendimento concluído em", 27, Kind.DATE_TIME,
+            entry -> entry.tracking().attendedAt());
+
     static final List<Column> ALL = List.of(
             NUMBER, NAME, PHONE, ADDRESS, DATE, SHIFT, OUTCOME, NEW_DATE, NEW_SHIFT, REASON, ANSWERED,
             FROM, TO, ASKED, REMINDED, DISPATCH, LINKED, TEST, COUNTED, VISIT,
-            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO, CHANGED);
+            LANDMARK, MAP, ADULT, POWER, ACCESS, ADDRESS_RIGHT, NEW_ADDRESS, PHOTO, CHANGED, ATTENDED);
 
     private Columns() {
     }

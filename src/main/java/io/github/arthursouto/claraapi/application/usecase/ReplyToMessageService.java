@@ -63,6 +63,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
     private static final int ADDRESS_LIMIT = 255;
     private static final String CANCELLED = "Obrigado por avisar. Registramos o seu pedido de cancelamento.";
     private static final String FORWARDED = "Não consegui entender. Um atendente vai continuar a conversa.";
+    private static final String NOTED_FOR_ATTENDANT =
+            "Anotado. Um atendente vai continuar a conversa com você.";
     private static final String PAST_DAY_FORWARDED =
             "Essa data já passou. Um atendente vai continuar a conversa.";
     private static final String REPEAT =
@@ -178,6 +180,13 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
             return select(message.chatId(), Long.parseLong(chosen.group(1)), session);
         }
         Optional<Installation> active = installations.findActiveByChat(message.chatId());
+        if (active.isEmpty()) {
+            Optional<Installation> waiting = waiting(message.chatId());
+            if (waiting.isPresent()) {
+                of(waiting.get(), session);
+                return NOTED_FOR_ATTENDANT;
+            }
+        }
         // On WhatsApp nobody opens a link: writing is what starts the question about the next visit.
         if (message.chatId().channel() == Channel.WHATSAPP && active.map(this::isOver).orElse(true)) {
             Optional<Long> pending = installations.nextPendingVisit(message.chatId(), LocalDate.now(clock));
@@ -232,7 +241,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                     .toList();
             return Optional.of(ConversationMessages.chooseVisit(visits, cancel ? "cancelar" : "remarcar"));
         }
-        return active.isPresent() ? Optional.empty() : Optional.of(NO_CONFIRMED_VISIT);
+        return active.isPresent() || waiting(chatId).isPresent() ? Optional.empty() : Optional.of(NO_CONFIRMED_VISIT);
     }
 
     private String reopen(Installation installation, boolean cancel) {
@@ -267,7 +276,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                     installations.save(installation.askLandmark(), Movement.LOCATION_RECEIVED);
                     return ConversationMessages.ASK_LANDMARK;
                 })
-                .orElse(MENU);
+                .orElseGet(() -> noteForAttendant(chatId, session));
     }
 
     private String receivePhoto(ChatId chatId, String photoId, AtomicReference<InvitationCode> session) {
@@ -280,6 +289,25 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
                     installations.savePhoto(installation.code(), photoId);
                     installations.save(installation.finishChecklist(), Movement.PHOTO_RECEIVED);
                     return ConversationMessages.PLACE_DONE;
+                })
+                .orElseGet(() -> noteForAttendant(chatId, session));
+    }
+
+    /** A visit still to come whose conversation a person has to continue. */
+    private Optional<Installation> waiting(ChatId chatId) {
+        LocalDate today = LocalDate.now(clock);
+        return installations.findAllByChat(chatId).stream()
+                .map(Appointment::installation)
+                .filter(installation -> installation.status() == InstallationStatus.IN_SERVICE
+                        && !installation.date().isBefore(today))
+                .findFirst();
+    }
+
+    private String noteForAttendant(ChatId chatId, AtomicReference<InvitationCode> session) {
+        return waiting(chatId)
+                .map(installation -> {
+                    of(installation, session);
+                    return NOTED_FOR_ATTENDANT;
                 })
                 .orElse(MENU);
     }

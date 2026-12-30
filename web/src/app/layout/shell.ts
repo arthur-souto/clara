@@ -1,8 +1,9 @@
 import '@fluentui/web-components/button/define.js';
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, DestroyRef, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { Attendance } from '../core/attendance';
 import { Auth } from '../core/auth';
 import { CurrentUser } from '../core/current-user';
 import { Features } from '../core/features';
@@ -23,6 +24,7 @@ const SECTIONS: { title: string; items: Item[] }[] = [
     items: [
       { path: '/', label: 'Dashboard', icon: 'layoutDashboard' },
       { path: '/despacho', label: 'Despacho', icon: 'calendarCheck' },
+      { path: '/atendimento', label: 'Atendimento', icon: 'headset' },
       { path: '/agendamentos', label: 'Agendamentos', icon: 'calendarDays' },
       { path: '/instalacoes/nova', label: 'Nova instalação', icon: 'calendarPlus', devOnly: true },
     ],
@@ -90,6 +92,15 @@ export class Shell {
   );
 
   protected readonly open = signal(!this.narrow());
+
+  protected readonly waiting = inject(Attendance).count;
+
+  constructor() {
+    const attendance = inject(Attendance);
+    attendance.refreshCount();
+    const timer = setInterval(() => attendance.refreshCount(), 30_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
 
   protected logout(): void {
     void this.auth.logout();

@@ -39,7 +39,8 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 - [ ] **WhatsApp, iniciar a conversa:** enviar a confirmação sem o cliente escrever exige templates aprovados, forma de pagamento e verificação da empresa.
 - [ ] **Aviso ao operador (RF07):** o lembrete e o `SEM_RESPOSTA` existem, mas o operador só vê no painel.
 - [ ] **Envio em lotes:** a confirmação automática não tem limite por rodada.
-- [ ] **Aviso ao atendente:** "em atendimento" é só um status. Ninguém é avisado, embora o bot diga ao cliente que um atendente vai continuar.
+- [x] **Fila de atendimento:** a tela Atendimento lista quem o bot não entendeu, com contador no menu.
+- [ ] **Aviso ao atendente:** não há notificação fora do painel, nem resposta ao cliente por dentro dele.
 - [ ] **Confirmação do reagendamento:** o bot registra o dia e o turno pedidos, mas não consulta a agenda nem há como a empresa aprovar ou recusar a nova data.
 
 ## Qualidade e acompanhamento

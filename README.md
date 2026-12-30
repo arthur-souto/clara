@@ -248,6 +248,17 @@ As mensagens de cada sessão de agendamento (convite, confirmação, reagendamen
 
 Apagar um cliente apaga as conversas e as fotos dele.
 
+## Atendimento
+
+Quando o bot não entende a resposta duas vezes (na confirmação, no novo dia ou no novo turno), o cliente vai para a tela **Atendimento**, com o telefone, o motivo, a última mensagem e a conversa. O menu mostra quantos esperam. Enquanto a visita não passa, o que o cliente escrever é guardado na conversa e o bot responde que um atendente vai continuar.
+
+O atendente fala com o cliente por telefone ou pelo próprio WhatsApp e registra como terminou: vai estar em casa, quer outro dia (cria o novo agendamento) ou não quer mais. O bot não avisa o cliente. O despacho e o Excel passam a mostrar o resultado, e o Excel informa quando o atendimento foi concluído.
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/attendance` | quem está esperando, paginado |
+| `PUT /api/attendance/{numero}` | conclui (`{"resolution": "CONFIRMED"}`; `CANCELLED` pede `note`; `RESCHEDULED` pede `note`, `newDate` e `newShift`) |
+
 ## Economia
 
 Na tela **Despacho**, o operador registra como terminou cada visita do dia ou de dias anteriores: realizada, ou perdida por cliente ausente, local sem condições, endereço errado ou outro motivo. Um administrador informa o custo médio de uma visita na tela **Economia**, que mostra por período:

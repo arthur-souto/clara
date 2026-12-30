@@ -1,5 +1,8 @@
 package io.github.arthursouto.claraapi.infrastructure.config;
 
+import io.github.arthursouto.claraapi.application.port.in.AttendanceUseCase;
+import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
+import io.github.arthursouto.claraapi.application.usecase.AttendanceService;
 import io.github.arthursouto.claraapi.application.port.out.CustomerContacts;
 import io.github.arthursouto.claraapi.application.port.in.RecordDeliveryFailureUseCase;
 import io.github.arthursouto.claraapi.application.usecase.CustomerRecognition;
@@ -112,6 +115,12 @@ public class UseCaseConfig {
     @Bean
     VisitService visitService(VisitLedger ledger, UserRepository users, ClaraProperties properties) {
         return new VisitService(ledger, users, Clock.system(properties.timeZone()));
+    }
+
+    @Bean
+    AttendanceUseCase attendanceUseCase(AttendanceQueue queue, InstallationRepository installations,
+            TransactionRunner transaction, ClaraProperties properties) {
+        return new AttendanceService(queue, installations, transaction, Clock.system(properties.timeZone()));
     }
 
     @Bean

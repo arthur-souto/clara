@@ -2,6 +2,8 @@ package io.github.arthursouto.claraapi.infrastructure.config;
 
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAddressReviews;
 import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
+import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
+import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAttendanceQueue;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConversationArchive;
 import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcPhotoReviews;
@@ -107,6 +109,11 @@ public class PersistenceConfig {
     @Bean
     VisitLedger visitLedger(JdbcClient jdbc) {
         return new JdbcVisitLedger(jdbc);
+    }
+
+    @Bean
+    AttendanceQueue attendanceQueue(JdbcClient jdbc) {
+        return new JdbcAttendanceQueue(jdbc);
     }
 
     @Bean

@@ -28,5 +28,6 @@ public enum Movement {
     ADDRESS_CONFIRMED,
     ADDRESS_REJECTED,
     ADDRESS_INFORMED,
-    VISIT_KEPT
+    VISIT_KEPT,
+    ATTENDED
 }

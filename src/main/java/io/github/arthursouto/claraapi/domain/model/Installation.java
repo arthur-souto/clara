@@ -82,6 +82,25 @@ public record Installation(
         return moveTo(InstallationStatus.IN_SERVICE, ConversationStep.FINISHED);
     }
 
+    public Installation confirmedByAttendant() {
+        requireAttendant();
+        return moveTo(InstallationStatus.CONFIRMED, ConversationStep.FINISHED, null);
+    }
+
+    public Installation cancelledByAttendant() {
+        requireAttendant();
+        return moveTo(InstallationStatus.CANCELLATION_REQUESTED, ConversationStep.FINISHED, null);
+    }
+
+    public Installation rescheduledByAttendant(Reschedule when) {
+        requireAttendant();
+        return moveTo(InstallationStatus.RESCHEDULE_REQUESTED, ConversationStep.FINISHED, when);
+    }
+
+    private void requireAttendant() {
+        require(status == InstallationStatus.IN_SERVICE, "The conversation was not handed to an attendant");
+    }
+
     public Installation askNewDay() {
         requireAwaitingConfirmation();
         return moveTo(status, ConversationStep.AWAITING_DAY);

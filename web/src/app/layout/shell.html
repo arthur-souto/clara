@@ -45,6 +45,9 @@
         >
           <app-icon [name]="item.icon" />
           {{ item.label }}
+          @if (item.path === '/atendimento' && waiting()) {
+            <span class="badge" [attr.aria-label]="waiting() + ' esperando'">{{ waiting() }}</span>
+          }
         </a>
       }
     }

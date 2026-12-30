@@ -23,10 +23,12 @@ import shield from 'lucide-static/icons/shield.svg';
 import contact from 'lucide-static/icons/contact.svg';
 import piggyBank from 'lucide-static/icons/piggy-bank.svg';
 import messageCircle from 'lucide-static/icons/message-circle.svg';
+import headset from 'lucide-static/icons/headset.svg';
 
 export const ICONS = {
   piggyBank,
   messageCircle,
+  headset,
   layoutDashboard,
   calendarDays,
   calendarPlus,

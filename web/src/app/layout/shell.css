@@ -207,3 +207,14 @@ main {
     }
   }
 }
+
+.badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 var(--spacingHorizontalXS);
+  border-radius: var(--borderRadiusCircular);
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-size: var(--fontSizeBase200);
+  text-align: center;
+}
