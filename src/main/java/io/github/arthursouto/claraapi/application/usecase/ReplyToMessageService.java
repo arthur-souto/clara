@@ -302,7 +302,8 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         return installations.findAllByChat(chatId).stream()
                 .map(Appointment::installation)
                 .filter(installation -> installation.status() == InstallationStatus.IN_SERVICE
-                        && !installation.date().isBefore(today))
+                        && (!installation.date().isBefore(today)
+                                || installations.attendantReplied(installation.code())))
                 .findFirst();
     }
 

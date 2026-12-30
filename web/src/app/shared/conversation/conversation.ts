@@ -3,15 +3,19 @@ import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   CUSTOM_ELEMENTS_SCHEMA,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Attendance } from '../../core/attendance';
 import { LiveUpdates } from '../../core/live-updates';
@@ -108,6 +112,15 @@ export class Conversation {
   });
 
   constructor() {
+    // Só com o foco dentro da janela o Esc chega a ela.
+    afterNextRender(() => this.backdrop()?.nativeElement.focus());
+    // Abre e continua na última mensagem; quem subiu para ler só é levado quando chega outra.
+    afterRenderEffect(() => {
+      const list = this.list()?.nativeElement;
+      if (this.newest() !== undefined && list) {
+        list.scrollTop = list.scrollHeight;
+      }
+    });
     // A resposta do cliente aparece sem ninguém pedir.
     inject(LiveUpdates)
       .changes.pipe(takeUntilDestroyed())
@@ -135,6 +148,10 @@ export class Conversation {
       },
     });
   }
+
+  private readonly list = viewChild<ElementRef<HTMLElement>>('list');
+  private readonly backdrop = viewChild<ElementRef<HTMLElement>>('backdrop');
+  private readonly newest = computed(() => this.items().at(-1)?.id);
 
   protected day(message: ChatMessage): string {
     return new Date(message.at).toLocaleDateString('pt-BR');

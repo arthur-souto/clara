@@ -1,7 +1,7 @@
 import '@fluentui/web-components/button/define.js';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatDay } from '../../core/appointments';
 import { Attendance, Resolution, SUBJECT_LABELS, Waiting, whatsappLink } from '../../core/attendance';
@@ -42,12 +42,16 @@ export class AttendancePage {
   protected readonly error = signal('');
   protected readonly feedback = signal('');
 
+  private readonly form = viewChild<ElementRef<HTMLElement>>('form');
+
   protected readonly formatDay = formatDay;
   protected readonly subjects = SUBJECT_LABELS;
   protected readonly whatsappLink = whatsappLink;
   protected readonly today = today;
 
   constructor() {
+    // O formulário abre no topo: sem rolar até ele, o clique numa linha de baixo parece não fazer nada.
+    effect(() => this.form()?.nativeElement.scrollIntoView({ block: 'nearest' }));
     // O menu já atualiza o contador a cada aviso.
     inject(LiveUpdates)
       .changes.pipe(takeUntilDestroyed())

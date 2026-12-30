@@ -9,7 +9,7 @@
 }
 
 @if (closing(); as item) {
-  <form class="card form" (submit)="save($event)">
+  <form #form class="card form" (submit)="save($event)">
     <h2>Concluir o atendimento de {{ item.customerName }}</h2>
     <label class="field">
       Como terminou
@@ -65,7 +65,12 @@
         <tbody>
           @for (item of data.items; track item.number) {
             <tr>
-              <td>{{ formatDay(item.date, item.shift) }}</td>
+              <td>
+                {{ formatDay(item.date, item.shift) }}
+                @if (item.date < today()) {
+                  <span class="past">visita já passou</span>
+                }
+              </td>
               <td>
                 {{ item.customerName }}
                 <a class="sub" [href]="'tel:' + item.phone">{{ item.phone }}</a>
@@ -78,7 +83,7 @@
                   <span class="sub">desde {{ item.since | date: 'dd/MM HH:mm' }}</span>
                 }
               </td>
-              <td class="said">{{ item.lastMessage || '—' }}</td>
+              <td class="said"><span>{{ item.lastMessage || '—' }}</span></td>
               <td><app-conversation-button [customer]="item.customerName" [count]="item.messages" (opened)="talking.set(item)" /></td>
               <td><fluent-button size="small" (click)="open(item)">Concluir</fluent-button></td>
             </tr>

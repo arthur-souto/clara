@@ -31,7 +31,7 @@ public class JdbcAttendanceQueue implements AttendanceQueue {
               from instalacao i
               join cliente c on c.id = i.cliente_id
              where i.status = 'EM_ATENDIMENTO'
-             order by i.data, i.turno, i.id
+             order by i.data < current_date, i.data, i.turno, i.id
              limit :size offset :offset""";
 
     private final JdbcClient jdbc;

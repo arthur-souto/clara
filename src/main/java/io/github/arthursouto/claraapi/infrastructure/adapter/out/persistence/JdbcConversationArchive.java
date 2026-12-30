@@ -31,11 +31,17 @@ public class JdbcConversationArchive implements ConversationArchive {
 
     @Override
     public void keep(InvitationCode session, ChatMessage message) {
+        keep(session, message, null);
+    }
+
+    // In one statement: messages sent at the same time must not take each other's identifier.
+    @Override
+    public void keep(InvitationCode session, ChatMessage message, String externalId) {
         Location location = message.location();
         jdbc.sql("""
                 insert into mensagem (instalacao_id, canal, enviada_pela_empresa, texto, latitude, longitude,
-                                      foto_id, entregue, criada_em)
-                select id, :channel, :fromCompany, :text, :latitude, :longitude, :photo, :delivered, :at
+                                      foto_id, entregue, criada_em, id_externo)
+                select id, :channel, :fromCompany, :text, :latitude, :longitude, :photo, :delivered, :at, :externalId
                   from instalacao where codigo_convite = :code""")
                 .param("channel", message.channel().name())
                 .param("fromCompany", message.fromCompany())
@@ -45,19 +51,7 @@ public class JdbcConversationArchive implements ConversationArchive {
                 .param("photo", message.photoId(), Types.VARCHAR)
                 .param("delivered", message.delivered())
                 .param("at", message.at().atOffset(ZoneOffset.UTC))
-                .param("code", session.value())
-                .update();
-    }
-
-    @Override
-    public void keep(InvitationCode session, ChatMessage message, String externalId) {
-        keep(session, message);
-        jdbc.sql("""
-                update mensagem set id_externo = :id
-                 where id = (select m.id from mensagem m join instalacao i on i.id = m.instalacao_id
-                              where i.codigo_convite = :code and m.enviada_pela_empresa
-                              order by m.id desc limit 1)""")
-                .param("id", externalId)
+                .param("externalId", externalId, Types.VARCHAR)
                 .param("code", session.value())
                 .update();
     }

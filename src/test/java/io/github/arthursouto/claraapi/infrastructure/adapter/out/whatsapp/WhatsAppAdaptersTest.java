@@ -188,6 +188,15 @@ class WhatsAppAdaptersTest {
     }
 
     @Test
+    void triesAgainLaterWhenOneCustomerWasWrittenToTooOften() {
+        meta.expect(requestTo("https://graph.test/v23.0/123/messages"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"error\": {\"code\": 131056}}"));
+
+        assertThatThrownBy(() -> sender.send(MESSAGE)).isInstanceOf(MessageDeliveryException.class);
+    }
+
+    @Test
     void givesUpOnAMessageThatIsRefused() {
         meta.expect(requestTo("https://graph.test/v23.0/123/messages"))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST));

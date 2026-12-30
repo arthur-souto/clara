@@ -3,6 +3,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Uma mensagem enorme não estica a linha; o texto inteiro está na conversa. */
+.said span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.past {
+  display: block;
+  color: var(--colorPaletteRedForeground1);
+  font-size: var(--fontSizeBase200);
+}
+
 .wide {
   grid-column: 1 / -1;
 }

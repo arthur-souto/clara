@@ -20,6 +20,7 @@ import org.springframework.web.client.RestClientResponseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Sends free text, or buttons, through the Cloud API, which is only accepted within 24 hours of the customer writing. */
 public class WhatsAppMessageSender implements MessageSender {
@@ -27,6 +28,8 @@ public class WhatsAppMessageSender implements MessageSender {
     private static final Logger LOGGER = LoggerFactory.getLogger(WhatsAppMessageSender.class);
     // An expired token or a rate limit is not about this message: the delivery is worth trying again.
     private static final Set<Integer> TEMPORARY = Set.of(401, 403, 429);
+    // Meta's rate limits, which may arrive as a bad request: app, account, number and one customer.
+    private static final Pattern RATE_LIMITED = Pattern.compile("\"code\"\\s*:\\s*(4|80007|130429|131056)\\b");
 
     private final RestClient restClient;
     private final String phoneNumberId;
@@ -70,7 +73,8 @@ public class WhatsAppMessageSender implements MessageSender {
                     .map(Response::messages)
                     .flatMap(sent -> sent.stream().map(Sent::id).findFirst());
         } catch (HttpClientErrorException exception) {
-            if (TEMPORARY.contains(exception.getStatusCode().value())) {
+            if (TEMPORARY.contains(exception.getStatusCode().value())
+                    || RATE_LIMITED.matcher(exception.getResponseBodyAsString()).find()) {
                 throw new MessageDeliveryException(describe(exception));
             }
             throw new MessageRejectedException(describe(exception));

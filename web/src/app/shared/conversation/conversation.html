@@ -1,4 +1,4 @@
-<div class="backdrop" (keydown.escape)="closed.emit()">
+<div #backdrop class="backdrop" tabindex="-1" (keydown.escape)="closed.emit()">
   <section class="chat" role="dialog" aria-modal="true" [attr.aria-label]="'Conversa de ' + customer()" [attr.data-channel]="channel()">
     <header>
       <div>
@@ -8,7 +8,7 @@
       <fluent-button size="small" (click)="closed.emit()">Fechar</fluent-button>
     </header>
 
-    <div class="messages">
+    <div #list class="messages">
       @if (messages.error()) {
         <p class="note">Não foi possível carregar a conversa.</p>
       } @else if (!messages.hasValue()) {

@@ -1,4 +1,8 @@
 spring:
+  # Answering waits for Meta or Telegram: a slow one must not use up the threads that serve everybody else.
+  threads:
+    virtual:
+      enabled: true
   autoconfigure:
     # Sem isto o Spring cria um usuário "user" com senha no log.
     exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
