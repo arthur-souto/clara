@@ -42,6 +42,20 @@
       }
     </div>
 
+    @if (replyable()) {
+      @if (expired()) {
+        <p class="expired">Passaram 24 horas desde a última mensagem do cliente: o WhatsApp não aceita mais texto. Ligue para ele.</p>
+      } @else {
+        <div class="compose">
+          <textarea rows="2" maxlength="1000" aria-label="Mensagem para o cliente" placeholder="Escreva sua mensagem" [value]="draft()"
+            (input)="draft.set($any($event.target).value)" (keydown.enter)="$event.preventDefault(); send()"></textarea>
+          <fluent-button appearance="primary" (click)="send()" [attr.disabled]="sending() || !draft().trim() ? '' : null">
+            {{ sending() ? 'Enviando…' : 'Enviar' }}
+          </fluent-button>
+        </div>
+      }
+    }
+
     <footer>
       @if (error()) {
         <span role="alert">{{ error() }}</span>

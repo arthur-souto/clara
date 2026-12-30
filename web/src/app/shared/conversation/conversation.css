@@ -102,3 +102,29 @@ footer {
 .messages > fluent-button {
   align-self: center;
 }
+
+.compose {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--spacingHorizontalS);
+  padding: var(--spacingVerticalS) var(--spacingHorizontalL);
+  background: #fff;
+}
+
+.compose textarea {
+  flex: 1;
+  resize: vertical;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalM);
+  border: 1px solid #c4ccd1;
+  border-radius: 12px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+.expired {
+  margin: 0;
+  padding: var(--spacingVerticalS) var(--spacingHorizontalL);
+  background: #fff4ce;
+  font-size: var(--fontSizeBase200);
+}

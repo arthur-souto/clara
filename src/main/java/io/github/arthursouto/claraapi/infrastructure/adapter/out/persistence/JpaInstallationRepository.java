@@ -45,6 +45,16 @@ public class JpaInstallationRepository implements InstallationRepository {
     }
 
     @Override
+    public boolean attendantReplied(InvitationCode code) {
+        return jdbc.sql("""
+                select count(*) from instalacao
+                 where codigo_convite = :code and atendente_respondeu_em is not null""")
+                .param("code", code.value())
+                .query(Long.class)
+                .single() > 0;
+    }
+
+    @Override
     public Optional<Installation> findActiveByChat(ChatId chatId) {
         // Only the last one the chat was asked about: an extra "1" must not answer an older conversation.
         List<InstallationEntity> last = chatId.channel() == Channel.WHATSAPP

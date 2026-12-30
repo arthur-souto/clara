@@ -40,7 +40,7 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 - [ ] **Aviso ao operador (RF07):** o lembrete e o `SEM_RESPOSTA` existem, mas o operador só vê no painel.
 - [ ] **Envio em lotes:** a confirmação automática não tem limite por rodada.
 - [x] **Fila de atendimento:** a tela Atendimento lista quem o bot não entendeu, com contador no menu.
-- [ ] **Aviso ao atendente:** não há notificação fora do painel, nem resposta ao cliente por dentro dele.
+- [ ] **Aviso ao atendente:** não há notificação fora do painel.
 - [ ] **Confirmação do reagendamento:** o bot registra o dia e o turno pedidos, mas não consulta a agenda nem há como a empresa aprovar ou recusar a nova data.
 
 ## Qualidade e acompanhamento

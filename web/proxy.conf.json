@@ -1,6 +1,7 @@
 {
   "/api": { "target": "http://localhost:8080" },
   "/auth": { "target": "http://localhost:8080" },
+  "/ws": { "target": "http://localhost:8080", "ws": true },
   "/dev": { "target": "http://localhost:8080" },
   "/reports": { "target": "http://localhost:8080" }
 }

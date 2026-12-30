@@ -1,6 +1,7 @@
 import '@fluentui/web-components/button/define.js';
 import { DatePipe } from '@angular/common';
 import { HttpClient, httpResource } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Component,
   computed,
@@ -12,6 +13,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { Attendance } from '../../core/attendance';
+import { LiveUpdates } from '../../core/live-updates';
 import { Page } from '../../core/page';
 import { Icon } from '../icon/icon';
 
@@ -73,6 +76,12 @@ export class Conversation {
   readonly appointment = input.required<number>();
   readonly customer = input.required<string>();
   readonly closed = output<void>();
+  /** Só quem está em atendimento recebe mensagem escrita pelo painel. */
+  readonly replyable = input(false);
+
+  private readonly attendance = inject(Attendance);
+  protected readonly draft = signal('');
+  protected readonly sending = signal(false);
 
   /** A página 0 é a das mensagens mais recentes. */
   protected readonly page = linkedSignal(() => {
@@ -91,6 +100,41 @@ export class Conversation {
   });
   protected readonly downloading = signal(false);
   protected readonly error = signal('');
+
+  /** O WhatsApp só aceita texto livre até 24 horas depois de o cliente escrever. */
+  protected readonly expired = computed(() => {
+    const heard = [...this.items()].reverse().find((message) => !message.fromCompany);
+    return this.channel() === 'WHATSAPP' && !!heard && Date.now() - Date.parse(heard.at) >= 24 * 60 * 60 * 1000;
+  });
+
+  constructor() {
+    // A resposta do cliente aparece sem ninguém pedir.
+    inject(LiveUpdates)
+      .changes.pipe(takeUntilDestroyed())
+      .subscribe(() => this.messages.reload());
+  }
+
+  protected send(): void {
+    const text = this.draft().trim();
+    if (!text || this.sending() || this.expired()) {
+      return;
+    }
+    this.sending.set(true);
+    this.error.set('');
+    this.attendance.reply(this.appointment(), text).subscribe({
+      next: () => {
+        this.sending.set(false);
+        this.draft.set('');
+        this.page.set(0);
+        this.messages.reload();
+      },
+      error: () => {
+        this.sending.set(false);
+        this.error.set('A mensagem não foi entregue. Atualize a conversa e tente de novo.');
+        this.messages.reload();
+      },
+    });
+  }
 
   protected day(message: ChatMessage): string {
     return new Date(message.at).toLocaleDateString('pt-BR');

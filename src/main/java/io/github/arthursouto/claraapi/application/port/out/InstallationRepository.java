@@ -18,6 +18,11 @@ public interface InstallationRepository {
 
     Optional<Installation> findByCode(InvitationCode code);
 
+    /** Whether a person already wrote to the customer about this installation. */
+    default boolean attendantReplied(InvitationCode code) {
+        return false;
+    }
+
     /** The installation of this chat whose conversation is still open, locked until the transaction ends. */
     Optional<Installation> findActiveByChat(ChatId chatId);
 

@@ -2,6 +2,8 @@ package io.github.arthursouto.claraapi.infrastructure.config;
 
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAddressReviews;
 import io.github.arthursouto.claraapi.application.port.out.AddressReviews;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.socket.NotifyingConversationArchive;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.socket.PanelEvents;
 import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcAttendanceQueue;
 import io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence.JdbcConversationArchive;
@@ -122,8 +124,8 @@ public class PersistenceConfig {
     }
 
     @Bean
-    ConversationArchive conversationArchive(JdbcClient jdbc) {
-        return new JdbcConversationArchive(jdbc);
+    ConversationArchive conversationArchive(JdbcClient jdbc, PanelEvents events) {
+        return new NotifyingConversationArchive(new JdbcConversationArchive(jdbc), events);
     }
 
     @Bean

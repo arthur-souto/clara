@@ -1,19 +1,19 @@
 import '@fluentui/web-components/button/define.js';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
-import { Component, CUSTOM_ELEMENTS_SCHEMA, DestroyRef, inject, signal } from '@angular/core';
+import { Component, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatDay } from '../../core/appointments';
 import { Attendance, Resolution, SUBJECT_LABELS, Waiting, whatsappLink } from '../../core/attendance';
 import { Shift } from '../../core/clara-api';
 import { errorMessage } from '../../core/error-message';
+import { LiveUpdates } from '../../core/live-updates';
 import { Page } from '../../core/page';
 import { today } from '../../core/summary';
 import { Conversation } from '../../shared/conversation/conversation';
 import { ConversationButton } from '../../shared/conversation/conversation-button';
 import { Icon } from '../../shared/icon/icon';
 import { Pager } from '../../shared/pager/pager';
-
-const REFRESH_MS = 30_000;
 
 @Component({
   selector: 'app-attendance',
@@ -48,14 +48,22 @@ export class AttendancePage {
   protected readonly today = today;
 
   constructor() {
-    const timer = setInterval(() => this.reload(), REFRESH_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    // O menu já atualiza o contador a cada aviso.
+    inject(LiveUpdates)
+      .changes.pipe(takeUntilDestroyed())
+      .subscribe(() => this.waiting.reload());
     this.attendance.refreshCount();
   }
 
   protected reload(): void {
     this.waiting.reload();
     this.attendance.refreshCount();
+  }
+
+  /** A última mensagem da lista pode ter mudado enquanto a conversa estava aberta. */
+  protected closeConversation(): void {
+    this.talking.set(null);
+    this.reload();
   }
 
   protected open(item: Waiting): void {

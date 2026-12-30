@@ -1,6 +1,15 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
 import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
+import io.github.arthursouto.claraapi.application.exceptions.MessageRejectedException;
+import io.github.arthursouto.claraapi.application.port.out.ConversationArchive;
+import io.github.arthursouto.claraapi.application.port.out.MessageSender;
+import io.github.arthursouto.claraapi.application.port.out.PhotoSource;
+import io.github.arthursouto.claraapi.domain.model.AttendanceContact;
+import io.github.arthursouto.claraapi.domain.model.Channel;
+import io.github.arthursouto.claraapi.domain.model.ChatId;
+import io.github.arthursouto.claraapi.domain.model.MessageText;
+import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
 import io.github.arthursouto.claraapi.domain.exceptions.BusinessRuleException;
@@ -28,6 +37,8 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -38,15 +49,20 @@ class AttendanceServiceTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 30);
     private static final InvitationCode CODE = new InvitationCode("abc");
+    private static final Instant NOW = Instant.parse("2026-12-30T12:00:00Z");
+    private static final ChatId CHAT = new ChatId(Channel.WHATSAPP, 555188887777L);
 
     private final AttendanceQueue queue = mock(AttendanceQueue.class);
     private final InstallationRepository installations = mock(InstallationRepository.class);
+    private final MessageSender sender = mock(MessageSender.class);
+    private final ConversationArchive archive = mock(ConversationArchive.class);
     private final AttendanceService service = new AttendanceService(queue, installations, new TransactionRunner() {
         @Override
         public <T> T execute(Supplier<T> work) {
             return work.get();
         }
-    }, Clock.fixed(Instant.parse("2026-12-30T12:00:00Z"), ZoneOffset.UTC));
+    }, Clock.fixed(NOW, ZoneOffset.UTC), sender, new SessionRecorder(
+            archive, mock(PhotoSource.class), Clock.fixed(NOW, ZoneOffset.UTC)));
 
     @BeforeEach
     void waiting() {
@@ -92,6 +108,36 @@ class AttendanceServiceTest {
         var resolution = new Resolution(Resolution.Type.CONFIRMED, null, null, null);
 
         assertThatThrownBy(() -> service.resolve(8, resolution)).isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void sendsWhatThePersonWroteAndKeepsIt() {
+        when(queue.contact(7)).thenReturn(Optional.of(new AttendanceContact(CODE, CHAT, NOW.minusSeconds(60))));
+        when(sender.send(any())).thenReturn(Optional.of("wamid.1"));
+
+        service.reply(7, " Oi, Ana! ");
+
+        verify(sender).send(new OutgoingMessage(CHAT, new MessageText("Oi, Ana!")));
+        verify(archive).keep(eq(CODE), any(), eq("wamid.1"));
+        verify(queue).markReplied(7);
+    }
+
+    @Test
+    void doesNotWriteOnWhatsappAfterADayOfSilence() {
+        when(queue.contact(7)).thenReturn(Optional.of(new AttendanceContact(CODE, CHAT, NOW.minusSeconds(86_400))));
+
+        assertThatThrownBy(() -> service.reply(7, "Oi")).isInstanceOf(BusinessRuleException.class);
+        verifyNoInteractions(sender);
+    }
+
+    @Test
+    void keepsAMessageThatWasNotDelivered() {
+        when(queue.contact(7)).thenReturn(Optional.of(new AttendanceContact(CODE, CHAT, NOW)));
+        when(sender.send(any())).thenThrow(new MessageRejectedException("no"));
+
+        assertThatThrownBy(() -> service.reply(7, "Oi")).isInstanceOf(BusinessRuleException.class);
+        verify(archive).keep(eq(CODE), argThat(message -> !message.delivered()));
+        verify(queue, never()).markReplied(7);
     }
 
     private Installation saved() {

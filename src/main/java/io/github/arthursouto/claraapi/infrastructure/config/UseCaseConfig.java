@@ -119,8 +119,10 @@ public class UseCaseConfig {
 
     @Bean
     AttendanceUseCase attendanceUseCase(AttendanceQueue queue, InstallationRepository installations,
-            TransactionRunner transaction, ClaraProperties properties) {
-        return new AttendanceService(queue, installations, transaction, Clock.system(properties.timeZone()));
+            TransactionRunner transaction, ClaraProperties properties, MessageSender sender,
+            SessionRecorder recorder) {
+        return new AttendanceService(
+                queue, installations, transaction, Clock.system(properties.timeZone()), sender, recorder);
     }
 
     @Bean

@@ -1,6 +1,11 @@
 package io.github.arthursouto.claraapi.application.usecase;
 
 import io.github.arthursouto.claraapi.application.port.in.AttendanceUseCase;
+import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
+import io.github.arthursouto.claraapi.domain.model.AttendanceContact;
+import io.github.arthursouto.claraapi.application.port.out.MessageSender;
+import io.github.arthursouto.claraapi.application.exceptions.MessageRejectedException;
+import io.github.arthursouto.claraapi.application.exceptions.MessageDeliveryException;
 import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
 import io.github.arthursouto.claraapi.application.port.out.InstallationRepository;
 import io.github.arthursouto.claraapi.application.port.out.TransactionRunner;
@@ -20,6 +25,7 @@ import io.github.arthursouto.claraapi.domain.model.Resolution;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 
 public class AttendanceService implements AttendanceUseCase {
@@ -28,9 +34,13 @@ public class AttendanceService implements AttendanceUseCase {
     private final InstallationRepository installations;
     private final TransactionRunner transaction;
     private final Clock clock;
+    private final MessageSender messageSender;
+    private final SessionRecorder recorder;
 
-    public AttendanceService(
-            AttendanceQueue queue, InstallationRepository installations, TransactionRunner transaction, Clock clock) {
+    public AttendanceService(AttendanceQueue queue, InstallationRepository installations,
+            TransactionRunner transaction, Clock clock, MessageSender messageSender, SessionRecorder recorder) {
+        this.messageSender = messageSender;
+        this.recorder = recorder;
         this.queue = queue;
         this.installations = installations;
         this.transaction = transaction;
@@ -40,6 +50,27 @@ public class AttendanceService implements AttendanceUseCase {
     @Override
     public PageResult<Attendance> waiting(PageQuery page) {
         return queue.waiting(page);
+    }
+
+    @Override
+    public void reply(long number, String text) {
+        MessageText message = new MessageText(text == null ? null : text.strip());
+        AttendanceContact contact = queue.contact(number)
+                .orElseThrow(() -> new ResourceNotFoundException("Nobody is waiting with this number"));
+        if (!contact.reachableAt(clock.instant())) {
+            throw new BusinessRuleException("The customer last wrote more than 24 hours ago");
+        }
+        boolean delivered = false;
+        Optional<String> sentAs = Optional.empty();
+        try {
+            sentAs = messageSender.send(new OutgoingMessage(contact.chatId(), message));
+            delivered = true;
+        } catch (MessageDeliveryException | MessageRejectedException exception) {
+            throw new BusinessRuleException("The message was not delivered");
+        } finally {
+            recorder.sent(contact.code(), contact.chatId().channel(), message.value(), delivered, sentAs);
+        }
+        queue.markReplied(number);
     }
 
     @Override

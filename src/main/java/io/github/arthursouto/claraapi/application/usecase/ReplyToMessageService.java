@@ -126,6 +126,10 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         if (session.get() != null && message.photoId() != null) {
             recorder.copyPhoto(message.photoId());
         }
+        // Nothing to say: a person is talking to this customer.
+        if (answer.get().isEmpty()) {
+            return;
+        }
         try {
             deliver(message.chatId(), answer.get(), session.get());
         } catch (MessageDeliveryException exception) {
@@ -183,8 +187,7 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
         if (active.isEmpty()) {
             Optional<Installation> waiting = waiting(message.chatId());
             if (waiting.isPresent()) {
-                of(waiting.get(), session);
-                return NOTED_FOR_ATTENDANT;
+                return note(waiting.get(), session);
             }
         }
         // On WhatsApp nobody opens a link: writing is what starts the question about the next visit.
@@ -305,11 +308,13 @@ public class ReplyToMessageService implements ReplyToMessageUseCase {
 
     private String noteForAttendant(ChatId chatId, AtomicReference<InvitationCode> session) {
         return waiting(chatId)
-                .map(installation -> {
-                    of(installation, session);
-                    return NOTED_FOR_ATTENDANT;
-                })
+                .map(installation -> note(installation, session))
                 .orElse(MENU);
+    }
+
+    private String note(Installation installation, AtomicReference<InvitationCode> session) {
+        of(installation, session);
+        return installations.attendantReplied(installation.code()) ? "" : NOTED_FOR_ATTENDANT;
     }
 
     private String describePlace(Installation installation, MessageText text) {

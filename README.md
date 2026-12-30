@@ -250,13 +250,16 @@ Apagar um cliente apaga as conversas e as fotos dele.
 
 ## Atendimento
 
-Quando o bot não entende a resposta duas vezes (na confirmação, no novo dia ou no novo turno), o cliente vai para a tela **Atendimento**, com o telefone, o motivo, a última mensagem e a conversa. O menu mostra quantos esperam. Enquanto a visita não passa, o que o cliente escrever é guardado na conversa e o bot responde que um atendente vai continuar.
+Quando o bot não entende a resposta duas vezes (na confirmação, no novo dia ou no novo turno), o cliente vai para a tela **Atendimento**, com o telefone, o motivo, a última mensagem e a conversa. O menu mostra quantos esperam.
 
-O atendente fala com o cliente por telefone ou pelo próprio WhatsApp e registra como terminou: vai estar em casa, quer outro dia (cria o novo agendamento) ou não quer mais. O bot não avisa o cliente. O despacho e o Excel passam a mostrar o resultado, e o Excel informa quando o atendimento foi concluído.
+O painel se atualiza por WebSocket em `/ws/events`: o servidor só avisa que algo mudou, e o painel busca os dados pela API. A primeira mensagem da conexão é o token de acesso. Sem conexão, o painel volta a perguntar a cada minuto. As conexões ficam na memória, então com mais de uma instância da aplicação será preciso um canal compartilhado entre elas. Enquanto a visita não passa, o que o cliente escrever é guardado na conversa e o bot responde que um atendente vai continuar.
+
+Em **Conversa**, o atendente responde pelo painel, pelo mesmo número e canal que o cliente usou; no WhatsApp, só até 24 horas depois da última mensagem do cliente. Depois da primeira resposta o bot para de responder esse cliente. Ao final, registra como terminou: vai estar em casa, quer outro dia (cria o novo agendamento) ou não quer mais. Concluir não envia mensagem. O despacho e o Excel passam a mostrar o resultado, e o Excel informa quando o atendimento foi concluído.
 
 | Rota | O que faz |
 |---|---|
 | `GET /api/attendance` | quem está esperando, paginado |
+| `POST /api/attendance/{numero}/messages` | responde o cliente (`{"text": "..."}`) |
 | `PUT /api/attendance/{numero}` | conclui (`{"resolution": "CONFIRMED"}`; `CANCELLED` pede `note`; `RESCHEDULED` pede `note`, `newDate` e `newShift`) |
 
 ## Economia

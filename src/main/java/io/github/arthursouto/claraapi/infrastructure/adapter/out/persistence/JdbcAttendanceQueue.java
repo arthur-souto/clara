@@ -2,6 +2,9 @@ package io.github.arthursouto.claraapi.infrastructure.adapter.out.persistence;
 
 import io.github.arthursouto.claraapi.application.port.out.AttendanceQueue;
 import io.github.arthursouto.claraapi.domain.model.Attendance;
+import io.github.arthursouto.claraapi.domain.model.ChatId;
+import io.github.arthursouto.claraapi.domain.model.Channel;
+import io.github.arthursouto.claraapi.domain.model.AttendanceContact;
 import io.github.arthursouto.claraapi.domain.model.InvitationCode;
 import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.domain.model.PageResult;
@@ -72,6 +75,37 @@ public class JdbcAttendanceQueue implements AttendanceQueue {
                 .query(String.class)
                 .optional()
                 .map(InvitationCode::new);
+    }
+
+    @Override
+    public Optional<AttendanceContact> contact(long number) {
+        // The channel is the one of the last thing the customer wrote in this session.
+        return jdbc.sql("""
+                select i.codigo_convite, g.canal, g.criada_em,
+                       case g.canal when 'WHATSAPP' then c.whatsapp_id else cast(c.chat_id as varchar) end as chat
+                  from instalacao i
+                  join cliente c on c.id = i.cliente_id
+                  join lateral (select canal, criada_em from mensagem
+                                 where instalacao_id = i.id and not enviada_pela_empresa
+                                 order by criada_em desc, id desc limit 1) g on true
+                 where i.id = :id and i.status = 'EM_ATENDIMENTO'""")
+                .param("id", number)
+                .query((row, index) -> {
+                    String chat = row.getString("chat");
+                    return Optional.ofNullable(chat == null ? null : new AttendanceContact(
+                            new InvitationCode(row.getString("codigo_convite")),
+                            new ChatId(Channel.valueOf(row.getString("canal")), Long.parseLong(chat)),
+                            row.getTimestamp("criada_em").toInstant()));
+                })
+                .optional()
+                .flatMap(found -> found);
+    }
+
+    @Override
+    public void markReplied(long number) {
+        jdbc.sql("update instalacao set atendente_respondeu_em = now() where id = :id")
+                .param("id", number)
+                .update();
     }
 
     private static Attendance.Subject subject(String step) {

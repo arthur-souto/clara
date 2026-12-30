@@ -2,7 +2,7 @@
   <h1>Atendimento</h1>
   <fluent-button (click)="reload()"><app-icon slot="start" name="refreshCw" />Atualizar</fluent-button>
 </header>
-<p>Clientes que o bot não entendeu e que alguém precisa procurar. A lista se atualiza sozinha a cada 30 segundos.</p>
+<p>Clientes que o bot não entendeu e que alguém precisa procurar. A lista se atualiza sozinha.</p>
 
 @if (feedback()) {
   <p class="toast" role="status"><app-icon name="check" />{{ feedback() }}</p>
@@ -38,7 +38,7 @@
         <input type="text" maxlength="500" [value]="note()" (input)="note.set($any($event.target).value)" />
       </label>
     }
-    <p class="wide">O bot não avisa o cliente: combine com ele antes de concluir.</p>
+    <p class="wide">Concluir não envia mensagem: combine com o cliente antes, pela conversa ou por telefone.</p>
     @if (error()) {
       <p class="alert wide" role="alert">{{ error() }}</p>
     }
@@ -93,5 +93,5 @@
 }
 
 @if (talking(); as item) {
-  <app-conversation [appointment]="item.number" [customer]="item.customerName" (closed)="talking.set(null)" />
+  <app-conversation [appointment]="item.number" [customer]="item.customerName" [replyable]="true" (closed)="closeConversation()" />
 }

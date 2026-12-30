@@ -1,12 +1,13 @@
 import '@fluentui/web-components/button/define.js';
-import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, DestroyRef, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, CUSTOM_ELEMENTS_SCHEMA, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { Attendance } from '../core/attendance';
 import { Auth } from '../core/auth';
 import { CurrentUser } from '../core/current-user';
 import { Features } from '../core/features';
+import { LiveUpdates } from '../core/live-updates';
 import { Icon } from '../shared/icon/icon';
 import { IconName } from '../shared/icon/icons';
 
@@ -98,8 +99,9 @@ export class Shell {
   constructor() {
     const attendance = inject(Attendance);
     attendance.refreshCount();
-    const timer = setInterval(() => attendance.refreshCount(), 30_000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(LiveUpdates)
+      .changes.pipe(takeUntilDestroyed())
+      .subscribe(() => attendance.refreshCount());
   }
 
   protected logout(): void {

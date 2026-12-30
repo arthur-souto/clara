@@ -1,15 +1,18 @@
 package io.github.arthursouto.claraapi.infrastructure.adapter.in.web.controller;
 
 import io.github.arthursouto.claraapi.application.port.in.AttendanceUseCase;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.AttendantMessageRequest;
 import io.github.arthursouto.claraapi.domain.model.Attendance;
 import io.github.arthursouto.claraapi.domain.model.PageQuery;
 import io.github.arthursouto.claraapi.domain.model.PageResult;
 import io.github.arthursouto.claraapi.domain.model.Resolution;
 import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.request.ResolutionRequest;
+import io.github.arthursouto.claraapi.infrastructure.adapter.in.web.socket.PanelEvents;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -20,7 +23,10 @@ public class AttendanceController {
 
     private final AttendanceUseCase attendance;
 
-    public AttendanceController(AttendanceUseCase attendance) {
+    private final PanelEvents events;
+
+    public AttendanceController(AttendanceUseCase attendance, PanelEvents events) {
+        this.events = events;
         this.attendance = attendance;
     }
 
@@ -32,10 +38,18 @@ public class AttendanceController {
                 .body(attendance.waiting(new PageQuery(page, size)));
     }
 
+    @PostMapping("/api/attendance/{number}/messages")
+    public ResponseEntity<Void> reply(@PathVariable long number, @RequestBody AttendantMessageRequest request) {
+        attendance.reply(number, request.text());
+        return ResponseEntity.noContent().build();
+    }
+
     @PutMapping("/api/attendance/{number}")
     public ResponseEntity<Void> resolve(@PathVariable long number, @RequestBody ResolutionRequest request) {
         attendance.resolve(number, new Resolution(
                 request.resolution(), request.note(), request.newDate(), request.newShift()));
+        // No message is kept here, and the other panels have to drop this customer from the queue.
+        events.changed();
         return ResponseEntity.noContent().build();
     }
 }

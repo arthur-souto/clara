@@ -77,6 +77,8 @@ public class SecurityConfig {
                     requests.requestMatchers(HttpMethod.POST, "/whatsapp/webhook").permitAll();
                     requests.requestMatchers(HttpMethod.GET,
                             "/.well-known/jwks.json", "/api/features", "/actuator/health").permitAll();
+                    // The connection sends the token as its first message; a browser cannot set the header here.
+                    requests.requestMatchers(HttpMethod.GET, "/ws/events").permitAll();
                     requests.requestMatchers("/error").permitAll();
                     if (docs) {
                         requests.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();

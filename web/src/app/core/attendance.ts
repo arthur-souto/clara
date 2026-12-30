@@ -55,6 +55,10 @@ export class Attendance {
     });
   }
 
+  reply(number: number, text: string): Observable<void> {
+    return this.http.post<void>(`/api/attendance/${number}/messages`, { text });
+  }
+
   close(number: number, closing: Closing): Observable<void> {
     return this.http.put<void>(`/api/attendance/${number}`, closing).pipe(tap(() => this.refreshCount()));
   }
