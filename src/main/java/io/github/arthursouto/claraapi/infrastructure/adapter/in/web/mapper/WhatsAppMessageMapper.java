@@ -44,9 +44,8 @@ public final class WhatsAppMessageMapper {
         if (message.button() != null) {
             return Optional.ofNullable(message.button().payload());
         }
-        if (message.interactive() != null && message.interactive().buttonReply() != null) {
-            return Optional.ofNullable(message.interactive().buttonReply().id());
-        }
-        return Optional.empty();
+        return Optional.ofNullable(message.interactive())
+                .map(choice -> choice.buttonReply() != null ? choice.buttonReply() : choice.listReply())
+                .map(WhatsAppWebhookRequest.Reply::id);
     }
 }

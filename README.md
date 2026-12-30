@@ -134,6 +134,8 @@ O Telegram não deixa o bot iniciar a conversa. O cliente precisa abrir o link d
 | saudação (`oi`, `ois`, `olá`, `bom dia`, `/ajuda`) com a conversa aberta | repete a pergunta e mostra os comandos, sem contar como não entendido |
 | qualquer outro texto sem conversa aberta | mostra os comandos |
 
+No WhatsApp, as opções que no Telegram aparecem como links `/comando` (o menu, a escolha da visita e a resposta a uma pendente), assim como as respostas numeradas da confirmação, do turno e das perguntas de sim ou não vão como botões, ou como lista quando há mais de três.
+
 No reagendamento, o dia pode ser `05/01`, `05/01/2027`, `hoje` ou `amanhã`, de hoje até 90 dias; o turno, `1`/`manhã` ou `2`/`tarde`. Se o dia escolhido passar antes de o cliente terminar, o bot pergunta de novo. A instalação original fica como reagendamento solicitado e é criada uma nova na data escolhida, pendente até o cliente confirmar.
 
 - O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.

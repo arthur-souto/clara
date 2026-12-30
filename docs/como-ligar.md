@@ -93,7 +93,7 @@ curl -X POST "https://graph.facebook.com/v23.0/${WHATSAPP_BUSINESS_ACCOUNT_ID}/s
 2. **WhatsApp:** com o telefone cadastrado, mande "oi" para o número da empresa. O bot reconhece o telefone e pergunta sobre a visita.
 3. **Telegram:** abra o link de convite da instalação e toque em **Iniciar**.
 
-Responda `1` para confirmar, `2` para remarcar ou `3` para cancelar. Depois de confirmar, valem `remarcar`, `cancelar` e `voltar`.
+No Telegram, responda `1` para confirmar, `2` para remarcar ou `3` para cancelar; no WhatsApp, toque no botão correspondente (digitar o número também vale). Depois de confirmar, valem `remarcar`, `cancelar` e `voltar`.
 
 No WhatsApp o bot só responde: ele não escreve primeiro, e a resposta em texto livre só é aceita até 24 horas depois da mensagem do cliente. A confirmação automática vale apenas para o Telegram; mantenha `CLARA_CONFIRMATIONS_ENABLED=false` se não quiser que o bot escreva sozinho.
 

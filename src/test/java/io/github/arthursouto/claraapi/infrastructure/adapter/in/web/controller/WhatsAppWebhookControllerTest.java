@@ -89,6 +89,17 @@ class WhatsAppWebhookControllerTest {
     }
 
     @Test
+    void readsATappedOptionAsItsCommand() throws Exception {
+        deliver(message("\"type\": \"interactive\", \"interactive\": {\"button_reply\": "
+                + "{\"id\": \"/remarcar_30\"}}")).andExpect(status().isOk());
+        deliver(message("\"type\": \"interactive\", \"interactive\": {\"list_reply\": "
+                + "{\"id\": \"/responder_7\"}}")).andExpect(status().isOk());
+
+        verify(replyToMessage).reply(new IncomingMessage("wamid.X", CHAT, new MessageText("/remarcar_30")));
+        verify(replyToMessage).reply(new IncomingMessage("wamid.X", CHAT, new MessageText("/responder_7")));
+    }
+
+    @Test
     void recordsAMessageThatWasNotDelivered() throws Exception {
         deliver(change("123", "\"statuses\": [{\"id\": \"wamid.S\", \"status\": \"failed\", "
                 + "\"errors\": [{\"code\": 131047}]}, {\"id\": \"wamid.T\", \"status\": \"read\"}]"))

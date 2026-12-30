@@ -7,6 +7,7 @@ import io.github.arthursouto.claraapi.domain.model.OutgoingMessage;
 import io.github.arthursouto.claraapi.infrastructure.logging.ChatLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.JsonLog;
 import io.github.arthursouto.claraapi.infrastructure.logging.MessageLog;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Sends free text through the Cloud API, which is only accepted within 24 hours of the customer writing. */
+/** Sends free text, or buttons, through the Cloud API, which is only accepted within 24 hours of the customer writing. */
 public class WhatsAppMessageSender implements MessageSender {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(WhatsAppMessageSender.class);
@@ -35,7 +36,9 @@ public class WhatsAppMessageSender implements MessageSender {
         this.phoneNumberId = phoneNumberId;
     }
 
-    private record Request(@JsonProperty("messaging_product") String product, String to, String type, Body text) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private record Request(@JsonProperty("messaging_product") String product, String to, String type, Body text,
+            WhatsAppChoices.Interactive interactive) {
     }
 
     private record Body(String body) {
@@ -50,11 +53,15 @@ public class WhatsAppMessageSender implements MessageSender {
     @Override
     public Optional<String> send(OutgoingMessage message) {
         String text = message.text().value();
+        String to = Long.toString(message.chatId().value());
+        Request request = WhatsAppChoices.of(text)
+                .map(choices -> new Request("whatsapp", to, "interactive", null, choices))
+                .orElseGet(() -> new Request("whatsapp", to, "text", new Body(WhatsAppChoices.plain(text)), null));
         try {
             Response response = restClient.post()
                     .uri("/{id}/messages", phoneNumberId)
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new Request("whatsapp", Long.toString(message.chatId().value()), "text", new Body(text)))
+                    .body(request)
                     .retrieve()
                     .body(Response.class);
             JsonLog.info(LOGGER, "Message sent to WhatsApp", "message",

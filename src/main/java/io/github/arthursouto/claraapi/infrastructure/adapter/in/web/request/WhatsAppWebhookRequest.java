@@ -35,7 +35,8 @@ public record WhatsAppWebhookRequest(List<Entry> entry) {
     public record Button(String payload) {
     }
 
-    public record Interactive(@JsonProperty("button_reply") Reply buttonReply) {
+    public record Interactive(@JsonProperty("button_reply") Reply buttonReply,
+            @JsonProperty("list_reply") Reply listReply) {
     }
 
     public record Reply(String id) {
