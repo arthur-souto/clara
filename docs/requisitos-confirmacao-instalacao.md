@@ -14,9 +14,9 @@ Confirmar por mensagem as instalações do dia, reagendar ou registrar o cancela
 |---|---|
 | RF01: Cadastrar instalações | feito, pela [importação de planilha](../README.md#importação-de-instalações) |
 | RF02: Enviar a confirmação | feito quando o cliente abre o link no Telegram ou escreve no WhatsApp; o bot ainda não escreve primeiro no WhatsApp |
-| RF03: Cliente confirma | feito, respondendo com o número `1` |
+| RF03: Cliente confirma | feito, respondendo com `1` ou pelo botão no WhatsApp |
 | RF04: Cliente quer reagendar | feito; além do dia e do turno, o bot pergunta o motivo. A data deve ser de hoje até 90 dias |
-| RF05: Cliente desiste | feito, respondendo com o número `3` |
+| RF05: Cliente desiste | feito, respondendo com `3` ou pelo botão no WhatsApp |
 | RF06: Resposta não entendida | feito; o cliente entra na fila da tela [Atendimento](../README.md#atendimento), sem notificação fora do painel |
 | RF07: Cliente não responde | feito, com a [confirmação automática](../README.md#confirmação-automática) ligada; o operador vê no painel, sem notificação |
 | RF09: Consultar agendamentos | feito |
@@ -138,7 +138,7 @@ Prioridade das ações (+): **alta** para cancelamento, reagendamento, mensagem 
 
 ## Casos de conversa
 
-Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos. Na implementação atual, o cliente escolhe a opção pelo número (`1`, `2` ou `3`), não por frases como as abaixo.
+Os três casos começam com a mensagem do RF02. Os nomes, datas e motivos são exemplos. Na implementação atual, o cliente escolhe a opção pelo número (`1`, `2` ou `3`) ou, no WhatsApp, pelo botão, não por frases como as abaixo.
 
 ### Caso A: cliente estará em casa
 

@@ -48,7 +48,9 @@ Hoje o sistema serve para demonstração e desenvolvimento local. Os itens estã
 - [ ] Testes automatizados com um PostgreSQL real (por exemplo, Testcontainers). Hoje as consultas e migrations não são cobertas pelo `./mvnw verify`.
 - [ ] Alertas para erros `500`, falhas de envio (`Message delivery failed`) e erros de entrega no `getWebhookInfo`.
 - [ ] Destino para os logs, métricas e traces. A exportação de métricas está desligada.
-- [ ] Teste de carga no ambiente final, considerando os limites de envio do Telegram. Os testes já feitos foram locais, com um Telegram falso.
+- [ ] Teste de carga no ambiente final, considerando os limites de envio do Telegram. Os testes já feitos foram locais, com o Telegram e a Meta falsos.
+- [ ] **Fila de envio:** o webhook só responde depois de enviar a resposta; a Meta pede mediana de até 250 ms.
+- [ ] **Mais de uma instância:** os avisos do WebSocket ficam na memória de cada uma.
 
 ## Melhorias conhecidas
 

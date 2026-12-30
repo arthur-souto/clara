@@ -13,7 +13,7 @@ npm test
 npm run build    # gera dist/clara-web
 ```
 
-O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev` e `/reports` para a API. Depois de mudá-lo, reinicie o `npm start`. Em produção, o servidor que entregar o `dist` precisa fazer o mesmo repasse e devolver o `index.html` para as demais rotas.
+O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev`, `/reports` e o WebSocket `/ws` para a API. Depois de mudá-lo, reinicie o `npm start`. Em produção, o servidor que entregar o `dist` precisa fazer o mesmo repasse e devolver o `index.html` para as demais rotas.
 
 ## Telas
 
@@ -23,6 +23,7 @@ O [proxy.conf.json](proxy.conf.json) repassa `/api`, `/auth`, `/dev` e `/reports
 | `/` | Dashboard: indicadores, situação e atividade recente |
 | `/despacho` | quem o técnico deve visitar, análise de foto e endereço, resultado das visitas |
 | `/economia` | economia estimada, visitas perdidas e custo por visita |
+| `/atendimento` | quem o bot não entendeu: conversa, resposta e conclusão |
 | `/agendamentos` | lista com busca, filtros e o link de convite |
 | `/instalacoes/nova` | cadastro de teste, só quando a API está no perfil `dev` |
 | `/relatorios` | pré-visualização e download da planilha |

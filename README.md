@@ -2,6 +2,10 @@
 
 Bot do Telegram e do WhatsApp para confirmar instalações. Os requisitos estão em [docs/requisitos-confirmacao-instalacao.md](docs/requisitos-confirmacao-instalacao.md).
 
+![Visão geral da arquitetura da Clara](docs/arquitetura-visao-geral.svg)
+
+Os contextos, as camadas e o caminho de uma mensagem estão em [docs/arquitetura.md](docs/arquitetura.md).
+
 O bot confirma a visita, pergunta o que pode fazer o técnico perder a viagem (endereço, localização e condições do local) e trata reagendamentos e cancelamentos. Ele pode [escrever sozinho](#confirmação-automática) na véspera e no dia. O cliente também consulta os próprios agendamentos.
 
 A empresa acompanha tudo por um [painel web](#front-end) com login: indicadores, [despacho](#despacho), agendamentos, [conversas](#conversas), [economia](#economia), cadastro de teste, [relatório em Excel](#relatório-em-excel), [administração](#administração-de-usuários) e o [perfil do usuário](#perfil-e-foto).
@@ -14,7 +18,7 @@ Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), co
 
 | | |
 |---|---|
-| Arquitetura | Hexagonal em camadas |
+| Arquitetura | Hexagonal, separada por contexto delimitado |
 | Spring Boot | 4.2.1 |
 | Java | 25 |
 | Kit de dependências | Básico |
@@ -22,8 +26,22 @@ Projeto gerado pelo [Archwright](https://github.com/arthur-souto/archwright), co
 
 ## Estrutura de pacotes
 
+O código é dividido primeiro por contexto delimitado e, dentro de cada um, pelas camadas hexagonais.
+
 ```text
 io.github.arthursouto.claraapi
+├── identity      usuários, login, sessão e perfil
+├── customers     cadastro de clientes e revisão de endereço
+├── scheduling    instalações, visitas, reagendamento e fotos
+├── messaging     conversa do bot, WhatsApp, Telegram, atendimento e confirmações
+├── reporting     relatórios em Excel e painel de atividades
+├── shared        o que todos usam: erros, paginação, logs
+└── config        montagem da aplicação
+```
+
+Dentro de cada contexto:
+
+```text
 ├── domain            modelo e exceções, sem framework
 ├── application
 │   ├── port.in       casos de uso oferecidos
@@ -31,10 +49,12 @@ io.github.arthursouto.claraapi
 │   └── usecase       implementação dos casos de uso
 └── infrastructure
     ├── adapter.in    webhook, API do painel, login e filtro de token
-    ├── adapter.out   Telegram, WhatsApp, PostgreSQL (JPA e JDBC), Excel (Apache POI), imagem da conversa, senha e token, R2 (S3)
+    ├── adapter.out   Telegram, WhatsApp, PostgreSQL (JPA e JDBC), Excel, imagem, senha e token, R2 (S3)
     ├── config        beans e propriedades
     └── logging       logs em JSON
 ```
+
+A separação é só de pastas: continua sendo uma aplicação e um banco. Os contextos ainda dependem uns dos outros (o que cada um pode usar está em `HexagonalLayersTest`), e `scheduling` e `messaging` dependem um do outro. Isso precisa ser desfeito antes de virarem serviços separados.
 
 Um pacote só existe quando há uma classe real nele. O painel Angular fica em `web/`.
 
@@ -141,18 +161,19 @@ No reagendamento, o dia pode ser `05/01`, `05/01/2027`, `hoje` ou `amanhã`, de 
 - O código aceita até 64 letras, números, `_` ou `-`. Quem tem o código vincula a instalação ao próprio chat, por isso use valores aleatórios.
 - Um chat pertence a um único cliente. O mesmo cliente pode ter várias instalações; a resposta vale só para a última em que houve interação. Depois de respondida, é preciso escolher outra em `/pendentes`.
 - Abrir o link de novo não reabre uma conversa já respondida.
-- "Em atendimento" é só o status no banco: nenhum atendente é avisado.
+- Quem fica "em atendimento" aparece na tela [Atendimento](#atendimento); não há aviso fora do painel.
 - O vínculo é gravado em uma transação, e a mensagem só é enviada depois do commit.
 
 ### Desenvolvimento com ngrok
 
-O Telegram só entrega updates em uma URL HTTPS pública. Com a aplicação rodando, abra um túnel em outro terminal:
+O Telegram só entrega updates em uma URL HTTPS pública. Com a aplicação rodando, ligue o filtro e o túnel, cada um em um terminal:
 
 ```shell
-ngrok http 8080
+node scripts/webhook-tunnel.mjs
+ngrok http 127.0.0.1:4300
 ```
 
-Se usar `SERVER_PORT`, troque `8080` pela mesma porta. O webhook deve ser registrado com a URL HTTPS que o ngrok mostrar, seguida de `/telegram/webhook`, e com o mesmo valor de `TELEGRAM_WEBHOOK_SECRET` no parâmetro `secret_token`.
+O filtro deixa passar só os webhooks do Telegram e do WhatsApp. Não aponte o ngrok direto para a `8080`: isso expõe o login e a API na internet. O webhook deve ser registrado com a URL HTTPS que o ngrok mostrar, seguida de `/telegram/webhook`, e com o mesmo valor de `TELEGRAM_WEBHOOK_SECRET` no parâmetro `secret_token`.
 
 ### Registrar o webhook
 
@@ -188,7 +209,7 @@ docker compose down -v    # remove o container e apaga os dados
 
 Os valores padrão são banco, usuário e senha `clara` na porta `5432`, só para desenvolvimento local. Para mudar, defina `DB_USERNAME`, `DB_PASSWORD` e `DB_PORT` no `.env`. Usuário e senha só valem na criação do volume: para trocá-los depois, apague os dados.
 
-Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V22__...`).
+Uma migration já aplicada não deve ser editada; crie uma nova, com o próximo número (`V26__...`).
 
 Para desvincular todos os chats em um banco de testes:
 
@@ -238,7 +259,7 @@ A tela **Despacho** separa as visitas do período:
 
 ## Conversas
 
-As mensagens de cada sessão de agendamento (convite, confirmação, reagendamento, cancelamento, localização e checklist) são guardadas no banco, com as fotos. Menus, listas e saudações sem agendamento não são guardados. O botão **Conversa**, no Despacho e em Agendamentos, mostra a sessão com a aparência do canal (Telegram, ou WhatsApp quando ele for ligado) e baixa em PNG.
+As mensagens de cada sessão de agendamento (convite, confirmação, reagendamento, cancelamento, localização e checklist) são guardadas no banco, com as fotos. Menus, listas e saudações sem agendamento não são guardados. O botão **Conversa**, no Despacho e em Agendamentos, mostra a sessão com a aparência do canal (Telegram ou WhatsApp) e baixa em PNG.
 
 | Rota | O que faz |
 |---|---|
@@ -252,7 +273,7 @@ Apagar um cliente apaga as conversas e as fotos dele.
 
 Quando o bot não entende a resposta duas vezes (na confirmação, no novo dia ou no novo turno), o cliente vai para a tela **Atendimento**, com o telefone, o motivo, a última mensagem e a conversa. O menu mostra quantos esperam.
 
-O painel se atualiza por WebSocket em `/ws/events`: o servidor só avisa que algo mudou, e o painel busca os dados pela API. A primeira mensagem da conexão é o token de acesso. Sem conexão, o painel volta a perguntar a cada minuto. As conexões ficam na memória, então com mais de uma instância da aplicação será preciso um canal compartilhado entre elas. Enquanto a visita não passa, o que o cliente escrever é guardado na conversa e o bot responde que um atendente vai continuar.
+O painel se atualiza por WebSocket em `/ws/events`: o servidor só avisa que algo mudou, e o painel busca os dados pela API. A primeira mensagem da conexão é o token de acesso. Sem conexão, o painel volta a perguntar a cada minuto. As conexões ficam na memória, então com mais de uma instância da aplicação será preciso um canal compartilhado entre elas. Enquanto a visita não passa, ou depois que um atendente respondeu, o que o cliente escrever é guardado na conversa. Antes da primeira resposta do atendente, o bot avisa que alguém vai continuar. Visitas que já passaram ficam no fim da lista.
 
 Em **Conversa**, o atendente responde pelo painel, pelo mesmo número e canal que o cliente usou; no WhatsApp, só até 24 horas depois da última mensagem do cliente. Depois da primeira resposta o bot para de responder esse cliente. Ao final, registra como terminou: vai estar em casa, quer outro dia (cria o novo agendamento) ou não quer mais. Concluir não envia mensagem. O despacho e o Excel passam a mostrar o resultado, e o Excel informa quando o atendimento foi concluído.
 
@@ -308,7 +329,7 @@ A planilha aceita até 20.000 agendamentos (acima disso, 422: restrinja os filtr
 
 ## Autenticação
 
-`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, a renovação e o logout, os webhooks do Telegram (que tem o próprio secret) e do WhatsApp (verify token e assinatura), `/api/features`, `/actuator/health`, a chave pública e, se ligado, o Swagger. Qualquer rota nova nasce protegida.
+`/api/**`, `/reports/**` e `/dev/**` exigem `Authorization: Bearer <token>`. Ficam abertos: o login, a renovação e o logout, os webhooks do Telegram (que tem o próprio secret) e do WhatsApp (verify token e assinatura), `/api/features`, `/actuator/health`, o WebSocket `/ws/events` (que só envia avisos depois de receber um token válido), a chave pública e, se ligado, o Swagger. Qualquer rota nova nasce protegida.
 
 | Rota | O que faz |
 |---|---|
@@ -500,7 +521,7 @@ JsonLog.info(log, "teste", "t", t);                 // o objeto sai como JSON: "
 JsonLog.error(log, "falha", "t", t, excecao);       // com o stack trace
 ```
 
-A classe `JsonLog` está em `infrastructure.logging`, fora do `domain`, que não pode usá-la.
+A classe `JsonLog` está em `shared.infrastructure.logging`, fora do `domain`, que não pode usá-la.
 
 ### Perfil `dev`
 
@@ -521,7 +542,7 @@ O build quebrar quando alguém viola a arquitetura é intencional: é isso que m
 Regras ativas neste projeto:
 
 - `FF-LAY-01` (HexagonalLayersTest): Dependências só no sentido adapter/infrastructure → application → domain.
-- `FF-LAY-02` (HexagonalLayersTest): Sem ciclos entre pacotes de primeiro nível.
+- `FF-LAY-02` (HexagonalLayersTest): Cada contexto só usa os contextos listados para ele.
 - `FF-DOM-01` (DomainPurityTest): O domínio não depende de Spring, JPA, Hibernate, Lombok nem Jackson.
 - `FF-PRT-01` (PortsTest): Tipos diretamente em port.in e port.out são interfaces.
 - `FF-PRT-02` (PortsTest): Só casos de uso implementam portas de entrada.
